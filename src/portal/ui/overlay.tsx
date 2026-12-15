@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import {createPortal} from 'react-dom';
 
 import {Button, IconButton} from './button';
 import {Notice} from './display';
@@ -378,30 +379,35 @@ export function Menu({
         }}>
         {trigger ?? <Icon name="more" size={16} />}
       </button>
-      {open && (
-        <div ref={list} id={id} className="menu" role="menu" aria-label={label} onKeyDown={onKeyDown}>
-          {items.map((item, i) =>
-            item === 'separator' ? (
-              <div key={`s${i}`} className="menu-separator" role="separator" />
-            ) : (
-              <button
-                key={item.label}
-                type="button"
-                role="menuitem"
-                className={item.danger ? 'menu-item menu-item-danger' : 'menu-item'}
-                disabled={item.disabled}
-                tabIndex={-1}
-                onClick={() => {
-                  close();
-                  item.onSelect();
-                }}>
-                {item.icon && <Icon name={item.icon} size={16} />}
-                {item.label}
-              </button>
-            )
-          )}
-        </div>
-      )}
+      {/* Out of the trigger's parents: inside the top bar (backdrop-filter) a fixed menu is placed
+          against the bar, not the window, and lands off screen. In a dialog it stays in that
+          dialog, or the top layer would cover it. */}
+      {open &&
+        createPortal(
+          <div ref={list} id={id} className="menu" role="menu" aria-label={label} onKeyDown={onKeyDown}>
+            {items.map((item, i) =>
+              item === 'separator' ? (
+                <div key={`s${i}`} className="menu-separator" role="separator" />
+              ) : (
+                <button
+                  key={item.label}
+                  type="button"
+                  role="menuitem"
+                  className={item.danger ? 'menu-item menu-item-danger' : 'menu-item'}
+                  disabled={item.disabled}
+                  tabIndex={-1}
+                  onClick={() => {
+                    close();
+                    item.onSelect();
+                  }}>
+                  {item.icon && <Icon name={item.icon} size={16} />}
+                  {item.label}
+                </button>
+              )
+            )}
+          </div>,
+          button.current?.closest('dialog') ?? document.body
+        )}
     </>
   );
 }

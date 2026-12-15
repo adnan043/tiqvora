@@ -13,19 +13,21 @@
  * (performance.md "Scripts with the ClientRouter"); the portal has no router, so
  * it is a full load. Only links to PRERENDERED pages carry `data-astro-prefetch` (fetched on hover;
  * the header nav as soon as it is on screen). Pages rendered per visit
- * (`/jobs/<slug>/`, `/dashboard`) answer `no-store`: a prefetch of them is thrown away.
+ * (`/help/articles/<slug>/`, `/dashboard`) answer `no-store`: a prefetch of them is thrown away.
  *
  * Structured data (JSON-LD, src/lib/seo.ts): the home page gets `WebSite` +
  * `Organization`; a page passes its own in `jsonLd` (a post, a job).
  */
 import '../styles/global.css';
+import '../styles/site.css';
 
 import {ClientRouter} from 'astro:transitions';
 
 import BrandMark from '../components/BrandMark.astro';
-import {NAV, SITE, withName} from '../content/site';
+import {NAV, SITE, withName, FALLBACK_NAME} from '../content/site';
 import type {Site, Viewer} from '../lib/types';
 import {initials} from '../lib/format';
+import {Icon} from '../portal/ui/icon';
 import {absoluteUrl, type JsonLd, jsonLdText, siteJsonLd} from '../lib/seo';
 import {config} from '../platform/config';
 
@@ -51,7 +53,7 @@ interface Props {
    * a renamed site (`/site-api/site`) after load.
    */
   isStatic?: boolean;
-  /** A list page's JSON route (`/site-api/jobs`): the browser starts fetching it with the page, not after it. */
+  /** A list page's JSON route (`/site-api/kb/search`): the browser starts fetching it with the page, not after it. */
   preloadData?: string;
   /** Keep the page out of search results (account pages, private pages). */
   noindex?: boolean;
@@ -77,7 +79,7 @@ const {
   secretInUrl = false,
   jsonLd,
 } = Astro.props;
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 const fullTitle = title ? `${title} · ${name}` : name;
 const description = pageDescription ?? withName(SITE.description, name);
 const path = Astro.url.pathname;
@@ -94,6 +96,9 @@ const back = encodeURIComponent(path.startsWith('/account') ? '/dashboard' : `${
 const hydrate = isStatic || (config.preview && viewer.state !== 'user');
 // The home page tells search engines the site's name; other pages bring their own.
 const indexable = !noindex && !secretInUrl;
+// The help-desk chat (src/lib/helpdesk-widget.ts) on public pages only: never on sign-in,
+// the dashboard (and its old `/portal` address) or checkout.
+const chatWidget = !/^\/(account|dashboard|portal|checkout)(\/|$)/.test(path);
 const structured = indexable
   ? [...(path === '/' ? [siteJsonLd({name, logo: site?.logo}, description, SITE.lang)] : []), ...(jsonLd ? [jsonLd] : [])]
   : [];
@@ -131,114 +136,217 @@ const structured = indexable
     {/* Client navigation: a click swaps the next page in without a reload (prefetched on hover). The
         portal has no router, so a link to it is a normal page load. Page scripts run on `astro:page-load`. */}
     <ClientRouter />
+    {/* The theme picked with the header's button (or the dashboard's menu), before the first paint. */}
+    <script is:inline src="/theme.js"></script>
+    <link rel="preload" href="/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
   </head>
-  <body data-viewer={viewer.state} data-static={hydrate ? '1' : undefined}>
+  <body class="site" data-viewer={viewer.state} data-static={hydrate ? '1' : undefined}>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <div class="wrap site-header-inner">
-        <a href="/" class="brand" data-astro-prefetch>
-          <BrandMark site={site} />
-          <span class="brand-name" data-brand-text="{name}" data-built-name={name}>{name}</span>
-        </a>
-        <nav class="site-nav" aria-label="Main">
+      <div class="wrap">
+        <div class="site-bar">
+          <div class="site-bar-start">
+            <a href="/" class="brand" data-astro-prefetch>
+              <BrandMark site={site} />
+              <span class="brand-name" data-brand-text="{name}" data-built-name={name}>{name}</span>
+            </a>
+            <nav class="site-nav" aria-label="Main">
+              {NAV.map(item => (
+                <a
+                  href={item.href}
+                  class:list={{active: active(item.href)}}
+                  aria-current={active(item.href) ? 'page' : undefined}
+                  data-astro-prefetch={item.prefetch === false ? undefined : 'viewport'}>
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+          </div>
+          <div class="site-bar-end">
+            <a href="/dashboard" class:list={['site-link', {active: active('/dashboard')}]} data-user-only hidden={viewer.state !== 'user'}>
+              Dashboard
+            </a>
+            <button class="icon-button theme-toggle" type="button" aria-label="Switch light or dark mode" data-theme-toggle>
+              <span class="theme-moon"><Icon name="moon" size={18} /></span>
+              <span class="theme-sun"><Icon name="sun" size={18} /></span>
+            </button>
+            <div class="session" data-session>
+              {viewer.state === 'user' ? (
+                <>
+                  <span class="viewer" title={viewer.name ?? ''}>
+                    <span class="avatar-fallback" aria-hidden="true">
+                      {initials(viewer.name ?? '')}
+                    </span>
+                  </span>
+                  <button class="button link small-button" type="button" data-logout>
+                    Sign out
+                  </button>
+                </>
+              ) : (
+                <a class="button small-button" href={`/account/login/?next=${back}`} data-astro-prefetch>
+                  Sign in
+                </a>
+              )}
+            </div>
+            <button class="icon-button menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-menu" data-menu-toggle>
+              <Icon name="menu" size={20} />
+            </button>
+          </div>
+        </div>
+        {/* Phones: the same links, stacked under the bar. */}
+        <nav class="site-menu" id="site-menu" aria-label="Menu" hidden data-menu>
           {NAV.map(item => (
-            <a
-              href={item.href}
-              class:list={{active: active(item.href)}}
-              data-astro-prefetch={item.prefetch === false ? undefined : 'viewport'}>
+            <a href={item.href} aria-current={active(item.href) ? 'page' : undefined} data-astro-prefetch={item.prefetch === false ? undefined : ''}>
               {item.label}
             </a>
           ))}
-          <a
-            href="/dashboard"
-            class:list={{active: active('/dashboard')}}
-            data-user-only
-            hidden={viewer.state !== 'user'}>
+          <a href="/dashboard" data-user-only hidden={viewer.state !== 'user'}>
             Dashboard
           </a>
+          <button class="menu-signout" type="button" data-user-only data-logout hidden={viewer.state !== 'user'}>
+            Sign out
+          </button>
+          <a class="button" href={`/account/login/?next=${back}`} data-guest-only hidden={viewer.state === 'user'} data-astro-prefetch>
+            Sign in
+          </a>
         </nav>
-        <div class="session" data-session>
-          {viewer.state === 'user' ? (
-            <>
-              <span class="viewer" title={viewer.name ?? ''}>
-                <span class="avatar-fallback" aria-hidden="true">
-                  {initials(viewer.name ?? '')}
-                </span>
-              </span>
-              <button class="button link small-button" type="button" data-logout>
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <a class="button link small-button" href={`/account/login/?next=${back}`} data-astro-prefetch>
-                Sign in
-              </a>
-              <a class="button small-button" href={`/account/register/?next=${back}`} data-astro-prefetch>
-                Create account
-              </a>
-            </>
-          )}
-        </div>
       </div>
     </header>
 
     <slot />
 
     <footer class="site-footer">
-      <div class="wrap site-footer-inner">
-        <div class="footer-brand">
-          <a href="/" class="brand" data-astro-prefetch>
-            <BrandMark site={site} />
-            <span class="footer-brand-name" data-brand-text="{name}">{name}</span>
-          </a>
-          <p data-brand-text={SITE.description}>{withName(SITE.description, name)}</p>
+      <div class="wrap">
+        <div class="site-footer-top">
+          <div class="footer-brand">
+            <a href="/" class="brand" data-astro-prefetch>
+              <BrandMark site={site} />
+              <span class="footer-brand-name" data-brand-text="{name}">{name}</span>
+            </a>
+            <p data-brand-text={SITE.tagline}>{withName(SITE.tagline, name)}</p>
+          </div>
+          <div class="footer-cols">
+            <nav class="footer-col" aria-label="Site">
+              <p class="footer-title">Site</p>
+              <ul>
+                {NAV.map(item => (
+                  <li>
+                    <a href={item.href} data-astro-prefetch={item.prefetch === false ? undefined : ''}>
+                      {item.label}
+                    </a>
+                  </li>
+                ))}
+                <li>
+                  <a href="/rss.xml">RSS</a>
+                </li>
+              </ul>
+            </nav>
+            <nav class="footer-col" aria-label="Support">
+              <p class="footer-title">Support</p>
+              <ul>
+                <li>
+                  <a href="/help/">Help center</a>
+                </li>
+                <li data-guest-only hidden={viewer.state === 'user'}>
+                  <a href={`/account/login/?next=${back}`} data-astro-prefetch>Sign in</a>
+                </li>
+                <li data-guest-only hidden={viewer.state === 'user'}>
+                  <a href={`/account/register/?next=${back}`} data-astro-prefetch>Create account</a>
+                </li>
+                <li data-user-only hidden={viewer.state !== 'user'}>
+                  <a href="/dashboard/support">My support</a>
+                </li>
+                <li data-user-only hidden={viewer.state !== 'user'}>
+                  <a href="/dashboard">Dashboard</a>
+                </li>
+              </ul>
+            </nav>
+          </div>
         </div>
-        <nav class="footer-col" aria-label="Footer">
-          <p class="footer-title">Explore</p>
-          <ul>
-            {NAV.map(item => (
-              <li>
-                <a href={item.href} data-astro-prefetch={item.prefetch === false ? undefined : ''}>
-                  {item.label}
-                </a>
-              </li>
-            ))}
-            <li>
-              <a href="/rss.xml">RSS</a>
-            </li>
-          </ul>
-        </nav>
-        <nav class="footer-col" aria-label="Account">
-          <p class="footer-title">Account</p>
-          <ul>
-            <li data-guest-only hidden={viewer.state === 'user'}>
-              <a href={`/account/login/?next=${back}`} data-astro-prefetch>Sign in</a>
-            </li>
-            <li data-guest-only hidden={viewer.state === 'user'}>
-              <a href={`/account/register/?next=${back}`} data-astro-prefetch>Create account</a>
-            </li>
-            <li data-user-only hidden={viewer.state !== 'user'}>
-              <a href="/dashboard">Dashboard</a>
-            </li>
-            <li>
-              <a href="/account/forgot/" data-astro-prefetch>Forgot your password?</a>
-            </li>
-          </ul>
-        </nav>
+        <div class="site-footer-bottom">
+          <span data-brand-text="© {year} {name}. All rights reserved.">© {new Date().getUTCFullYear()} {name}. All rights reserved.</span>
+        </div>
       </div>
-      <div class="wrap site-footer-bottom">
-        <span data-brand-text="© {year} {name}">© {new Date().getUTCFullYear()} {name}</span>
-      </div>
+      <p class="footer-word" aria-hidden="true" data-brand-text="{name}">{name}</p>
     </footer>
+
+    {/* Kept across client navigations (`transition:persist`): one chat panel stays open from page to page. */}
+    {chatWidget && <aside class="hd-root" aria-label="Help chat" data-hd-root transition:persist="hd-widget" />}
 
     <script>
       import {logout, refreshSession} from '../platform/browser';
       import {hydrateStaticPage} from '../platform/static-page';
       import {notifyPaymentOpener} from '../lib/checkout-session';
       import {installPageProgress} from '../lib/page-progress';
+      import {clearHelpdeskStorage} from '../lib/helpdesk-storage';
 
       installPageProgress();
+
+      // Light or dark: `data-theme` on <html> (global.css / site.css), remembered as `site:theme`,
+      // the key the dashboard's theme menu uses too. No choice saved: the device's setting.
+      const THEME_KEY = 'site:theme';
+      const savedTheme = (): 'light' | 'dark' | null => {
+        try {
+          const value = localStorage.getItem(THEME_KEY);
+          return value === 'light' || value === 'dark' ? value : null;
+        } catch {
+          return null;
+        }
+      };
+      const applyTheme = () => {
+        const theme = savedTheme();
+        if (theme) document.documentElement.dataset.theme = theme;
+        else delete document.documentElement.dataset.theme;
+      };
+      const darkNow = () => {
+        const theme = document.documentElement.dataset.theme;
+        if (theme === 'dark' || theme === 'light') return theme === 'dark';
+        return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      };
+      const labelTheme = (button: HTMLElement) =>
+        button.setAttribute('aria-label', darkNow() ? 'Switch to light mode' : 'Switch to dark mode');
+
+      /** The header's theme button and the phone menu: the header is new on every page. */
+      function bindHeader() {
+        const themeButton = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+        if (themeButton && !themeButton.dataset.bound) {
+          themeButton.dataset.bound = '1';
+          labelTheme(themeButton);
+          themeButton.addEventListener('click', () => {
+            const next = darkNow() ? 'light' : 'dark';
+            document.documentElement.dataset.theme = next;
+            try {
+              localStorage.setItem(THEME_KEY, next);
+            } catch {
+              // Storage blocked: the choice lasts for this page only.
+            }
+            labelTheme(themeButton);
+          });
+        }
+
+        const toggle = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+        const menu = document.querySelector<HTMLElement>('[data-menu]');
+        if (!toggle || !menu || toggle.dataset.bound) return;
+        toggle.dataset.bound = '1';
+        const setOpen = (open: boolean, focusToggle = false) => {
+          menu.hidden = !open;
+          toggle.setAttribute('aria-expanded', String(open));
+          toggle.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
+          if (!open && focusToggle) toggle.focus();
+        };
+        toggle.addEventListener('click', () => setOpen(menu.hidden));
+        menu.addEventListener('keydown', event => {
+          if (event.key === 'Escape') setOpen(false, true);
+        });
+        toggle.addEventListener('keydown', event => {
+          if (event.key === 'Escape') setOpen(false);
+        });
+        document.addEventListener('click', event => {
+          if (menu.hidden || !menu.isConnected) return;
+          const target = event.target as Node;
+          if (!menu.contains(target) && !toggle.contains(target)) setOpen(false);
+        });
+      }
 
       // Every button shows when it is busy (AGENTS.md "Buttons and forms").
       const busy = (button: HTMLButtonElement, label?: string) => {
@@ -249,6 +357,7 @@ const structured = indexable
 
       // Each page, the first load and every client navigation (ClientRouter): the body is new.
       document.addEventListener('astro:page-load', () => {
+        bindHeader();
         // Back from the payment provider INSIDE the payment window: tell the checkout page, close.
         notifyPaymentOpener();
         if (document.body.dataset.static === '1') void hydrateStaticPage();
@@ -278,12 +387,45 @@ const structured = indexable
         document.querySelectorAll<HTMLButtonElement>('[data-logout]').forEach(button =>
           button.addEventListener('click', () => {
             busy(button, 'Signing out…');
+            // The help chat (transcript, hand-off, sent request) belongs to this visitor:
+            // it never outlives the session.
+            try {
+              clearHelpdeskStorage(sessionStorage);
+            } catch {
+              // Storage blocked: nothing was kept.
+            }
             void logout();
           })
         );
+
+        // The help-desk chat: its code loads only on pages with the mount (public pages),
+        // once the browser is idle so it never competes with the first paint.
+        const chat = document.querySelector<HTMLElement>('[data-hd-root]');
+        if (chat && !chat.dataset.hdBound) {
+          const load = () => {
+            if (!chat.isConnected || chat.dataset.hdBound) return;
+            void import('../lib/helpdesk-widget').then(m => m.mountHelpdeskWidget(chat)).catch(() => null);
+          };
+          if ('requestIdleCallback' in window) requestIdleCallback(load, {timeout: 3000});
+          else setTimeout(load, 1);
+        }
       });
 
       // Once for the document (it stays across navigations):
+
+      // A client navigation brings the next page's <html> attributes: keep the chosen theme.
+      document.addEventListener('astro:after-swap', applyTheme);
+
+      // "Ask the assistant" / "Talk to a person" on a page (`data-hd-open="ask" | "person"`):
+      // the chat widget opens itself on `hd:open` (src/lib/helpdesk-widget.ts). The buttons
+      // only show once the widget is on the page (site.css).
+      document.addEventListener('click', event => {
+        const trigger = (event.target as Element | null)?.closest?.('[data-hd-open]');
+        if (!trigger) return;
+        event.preventDefault();
+        const mode = trigger.getAttribute('data-hd-open') === 'person' ? 'person' : 'ask';
+        document.dispatchEvent(new CustomEvent('hd:open', {detail: mode}));
+      });
 
       // A search / filter form (GET) navigates: show its button busy until the next page.
       document.addEventListener('submit', event => {

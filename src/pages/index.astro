@@ -1,89 +1,250 @@
 ---
 /**
- * The home page: PRERENDERED (built once, served as a static file, no server
- * work per visit) and made of sections. Words in `HOME`, `src/content/site.ts`;
- * styles in `src/styles/home.css` (every rule under `.home`).
+ * The home page: the product's landing page. PRERENDERED (built once, served as a
+ * static file, no server work per visit). Words in `HOME`, `src/content/site.ts`;
+ * styles in `src/styles/home.css` (every rule under `.home`), the shared pieces
+ * (buttons, kick pills, tiles, the CTA band, blog cards) in `src/styles/site.css`.
  *
- * What changes often is filled in by the browser after load, from the Site API:
- *   - the visitor (`<Base isStatic>`): signed-in users see "Open your dashboard"
- *     (`data-user-only`), guests "Create an account" (`data-guest-only`)
- *   - open roles (a `data-live` section, below)
+ * The centre of the page is the chat DEMO under the hero: a "video" drawn in HTML
+ * (the chat widget on a website, then the team's inbox) played by the script below.
+ * The drawing is decorative (aria-hidden); the chapter buttons under it carry the
+ * same story in words. It plays once it is on screen, pauses off screen, and never
+ * plays by itself when the visitor asks for reduced motion. Without JavaScript the
+ * drawing shows the finished chat.
+ *
+ * "Try the assistant" buttons (`data-hd-open`) open the REAL chat widget; they stay
+ * hidden until it is ready (site.css), so none of them ever does nothing.
+ * The other drawings (features, analytics) are decorative too: example words only.
  * The latest posts come from `src/content/blog/` at build time.
- * A section with no data stays hidden.
  */
 import '../styles/home.css';
 
-import Cover from '../components/Cover.astro';
-import HeroVisual from '../components/home/HeroVisual.astro';
-import Icon, {type IconName} from '../components/home/Icon.astro';
-import {HOME, withName} from '../content/site';
+import PostTile from '../components/PostTile.astro';
+import {FALLBACK_NAME, HOME, withName} from '../content/site';
 import Base from '../layouts/Base.astro';
+import {publishedPosts} from '../lib/posts';
+import {Icon, type IconName} from '../portal/ui/icon';
 import {staticContext} from '../server/page';
-import {formatDate, postHref, publishedPosts} from '../lib/posts';
 
 export const prerender = true;
 
 const {site, viewer} = await staticContext(Astro.request);
-const name = site?.name ?? 'My site';
 const latest = (await publishedPosts()).slice(0, 3);
-
-// The headline, split around the highlighted words (`HOME.hero.highlight`).
-const {title, highlight} = HOME.hero;
-const at = highlight ? title.indexOf(highlight) : -1;
-const headline =
-  at < 0
-    ? {before: title, mark: '', after: ''}
-    : {before: title.slice(0, at), mark: highlight, after: title.slice(at + highlight.length)};
+const name = site?.name || FALLBACK_NAME;
+const t = (text: string) => withName(text, name);
+const F = HOME.features.items;
 ---
 
-<Base site={site} viewer={viewer} isStatic>
+<Base site={site} viewer={viewer} isStatic description={t(HOME.meta.description)}>
   <main id="main" tabindex="-1" class="home">
-    <section class="home-hero">
-      <div class="wrap home-hero-grid">
-        <div class="home-hero-copy">
-          <p class="home-eyebrow" data-brand-text={HOME.hero.eyebrow}>{withName(HOME.hero.eyebrow, name)}</p>
-          <h1>
-            {headline.before}{headline.mark && <mark>{headline.mark}</mark>}{headline.after}
-          </h1>
-          <p class="home-lede">{HOME.hero.body}</p>
-          <div class="home-actions" data-guest-only>
-            <a class="button home-button-lg" href="/account/register/" data-astro-prefetch>
-              {HOME.hero.guest.primary}
-              <Icon name="arrow-right" size={18} />
-            </a>
-            <a class="button ghost home-button-lg" href="#how">{HOME.hero.guest.secondary}</a>
-          </div>
-          <div class="home-actions" data-user-only hidden>
-            <a class="button home-button-lg" href="/dashboard">
-              {HOME.hero.user.primary}
-              <Icon name="arrow-right" size={18} />
-            </a>
-            <a class="button ghost home-button-lg" href="/blog/" data-astro-prefetch>{HOME.hero.user.secondary}</a>
-          </div>
-          <p class="home-note" data-guest-only>{HOME.hero.note}</p>
+    <section class="home-hero mesh" aria-labelledby="hero-title">
+      <div class="wrap home-hero-inner">
+        <a class="home-announce rise" href="#demo">
+          <b>{HOME.hero.announce.badge}</b>
+          {HOME.hero.announce.text}
+          <Icon name="arrow-right" size={14} />
+        </a>
+        <h1 id="hero-title" class="display home-title rise rise-1">
+          {HOME.hero.title} <span class="grad">{HOME.hero.accent}</span>
+        </h1>
+        <p class="home-lede rise rise-2">{t(HOME.hero.body)}</p>
+        <div class="home-actions rise rise-3">
+          <a class="button button-lg" href="#demo">
+            <svg class="icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>
+            {HOME.hero.primary}
+          </a>
+          <button class="button button-secondary button-lg" type="button" data-hd-open="ask">
+            <Icon name="sparkles" size={18} />
+            {HOME.hero.ask}
+          </button>
+          <a class="button button-ghost button-lg" href="/help/">
+            {HOME.hero.help}
+            <Icon name="arrow-right" size={16} />
+          </a>
         </div>
-        <div class="home-hero-visual">
-          <HeroVisual name={name} />
+        <ul class="home-points rise rise-4">
+          {
+            HOME.hero.points.map(point => (
+              <li>
+                <span class="home-point-check"><Icon name="check" size={14} /></span>
+                {point}
+              </li>
+            ))
+          }
+        </ul>
+      </div>
+
+      <div class="wrap rise rise-5" id="demo">
+        <div class="demo" data-demo aria-labelledby="demo-title" role="region">
+          <div class="home-head home-head-center demo-head">
+            <span class="kick"><Icon name="message-circle" size={14} />{HOME.demo.eyebrow}</span>
+            <h2 id="demo-title" class="h-section">{HOME.demo.title} <span class="grad">{HOME.demo.accent}</span></h2>
+            <p class="lede home-head-lede">{HOME.demo.body}</p>
+          </div>
+
+          <div class="demo-frame">
+            <div class="demo-stage" data-stage aria-hidden="true">
+              <div class="demo-chrome">
+                <span class="demo-dots"><i></i><i></i><i></i></span>
+                <span class="demo-url"><Icon name="lock" size={14} /><span data-url data-site="example.com/pricing" data-inbox="example.com/dashboard/inbox">example.com/pricing</span></span>
+                <span class="demo-chrome-end"></span>
+              </div>
+
+              <div class="demo-screens">
+                <!-- Screen 1: a customer's view, a website with the chat open. -->
+                <div class="demo-site">
+                  <div class="demo-page">
+                    <div class="demo-page-nav"><span class="demo-page-logo"></span><i></i><i></i><i></i><span class="demo-page-btn"></span></div>
+                    <div class="demo-page-hero">
+                      <i class="w60 demo-line-xl"></i>
+                      <i class="w45 demo-line-xl"></i>
+                      <i class="w70"></i>
+                      <i class="w50"></i>
+                    </div>
+                    <div class="demo-page-cards"><span></span><span></span><span></span></div>
+                  </div>
+
+                  <div class="demo-widget">
+                    <div class="demo-w-head">
+                      <span class="demo-spark"><Icon name="sparkles" size={14} /></span>
+                      <span class="demo-w-name"><b>Assistant</b><span>Answers from the help center</span></span>
+                      <span class="demo-w-close"><Icon name="x" size={14} /></span>
+                    </div>
+                    <div class="demo-w-log">
+                      <div class="demo-msg demo-msg-ai">Hi! Ask me anything about your account.</div>
+                      <div class="demo-msg demo-msg-user" data-s="q1">How do I add a teammate?</div>
+                      <div class="demo-status" data-s="search1"><Icon name="search" size={14} />Searching the help center<span class="demo-typing"><i></i><i></i><i></i></span></div>
+                      <div class="demo-msg demo-msg-ai" data-s="a1"><span data-type="a1">Go to Settings › Members and choose Invite. They get an email with a link to join.</span></div>
+                      <div class="demo-sources" data-s="src1">
+                        <span class="demo-src"><Icon name="file" size={14} />Invite people to your team</span>
+                        <span class="demo-src"><Icon name="file" size={14} />Manage members and roles</span>
+                      </div>
+                      <div class="demo-helpful" data-s="help1">
+                        Was this helpful?
+                        <span class="demo-thumb" data-k="thumb"><Icon name="thumbs-up" size={14} /></span>
+                        <span class="demo-thumb"><Icon name="thumbs-down" size={14} /></span>
+                      </div>
+                      <div class="demo-msg demo-msg-user" data-s="q2">My invoice shows the wrong VAT number.</div>
+                      <div class="demo-status" data-s="search2"><Icon name="search" size={14} />Searching the help center<span class="demo-typing"><i></i><i></i><i></i></span></div>
+                      <div class="demo-msg demo-msg-ai" data-s="a2"><span data-type="a2">I can’t see or change invoices, so I won’t guess. A person on the team can fix this for you.</span></div>
+                      <div class="demo-handoff" data-s="ho"><span class="demo-btn" data-k="person"><Icon name="headset" size={14} />Talk to a person</span></div>
+                      <div class="demo-sent" data-s="sent">
+                        <span class="demo-sent-icon"><Icon name="check" size={14} /></span>
+                        <span><b>Request #1042 sent</b><span>We’ll reply in My support</span></span>
+                      </div>
+                    </div>
+                    <div class="demo-w-compose">
+                      <span class="demo-w-input"><span data-type="compose"></span><span class="demo-caret"></span><span class="demo-w-ph">Ask a question</span></span>
+                      <span class="demo-w-send" data-k="send"><Icon name="send" size={14} /></span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Screen 2: the team's inbox. -->
+                <div class="demo-inbox">
+                  <div class="demo-ib-side">
+                    <span class="demo-ib-logo"><Icon name="message-circle" size={14} /></span>
+                    <span class="is-on"><Icon name="inbox" size={14} /></span>
+                    <span><Icon name="book-open" size={14} /></span>
+                    <span><Icon name="trending-up" size={14} /></span>
+                    <span><Icon name="users" size={14} /></span>
+                  </div>
+                  <div class="demo-ib-list">
+                    <div class="demo-ib-title"><b>Inbox</b><span>Waiting on us</span></div>
+                    <div class="demo-ib-row demo-ib-row-new" data-s="row" data-k="open-row">
+                      <span class="demo-av demo-av-a">M</span>
+                      <span class="demo-ib-text"><b>Maya R.</b><span>Wrong VAT number on invoice</span></span>
+                      <span class="demo-badge demo-badge-new">New</span>
+                    </div>
+                    <div class="demo-ib-row">
+                      <span class="demo-av demo-av-b">L</span>
+                      <span class="demo-ib-text"><b>Leo P.</b><span>Can I export my data?</span></span>
+                      <span class="demo-badge">Pending</span>
+                    </div>
+                    <div class="demo-ib-row">
+                      <span class="demo-av demo-av-c">S</span>
+                      <span class="demo-ib-text"><b>Sara K.</b><span>Sign-in code never arrives</span></span>
+                      <span class="demo-badge">Open</span>
+                    </div>
+                  </div>
+                  <div class="demo-ib-main">
+                    <div class="demo-ib-empty"><Icon name="inbox" size={20} /><span>Pick a conversation</span></div>
+                    <div class="demo-ib-conv" data-s="conv">
+                      <div class="demo-ib-conv-head">
+                        <span class="demo-ib-conv-title"><b>Wrong VAT number on invoice</b><span>#1042 · Maya R.</span></span>
+                        <span class="demo-pill demo-pill-open">Open</span>
+                        <span class="demo-pill demo-pill-solved" data-s="solved"><Icon name="check" size={14} />Solved</span>
+                      </div>
+                      <div class="demo-ib-thread">
+                        <div class="demo-ib-ai"><Icon name="sparkles" size={14} />Chat with the assistant attached · 4 messages</div>
+                        <div class="demo-ib-msg">
+                          <span class="demo-av demo-av-a">M</span>
+                          <span class="demo-ib-bubble">My invoice shows the wrong VAT number.</span>
+                        </div>
+                        <div class="demo-ib-msg demo-ib-msg-me" data-s="reply">
+                          <span class="demo-ib-bubble" data-text>Sorry about that, Maya! I’ve corrected the VAT number and emailed you a new invoice.</span>
+                          <span class="demo-av demo-av-me">You</span>
+                        </div>
+                        <div class="demo-rated" data-s="rated"><Icon name="thumbs-up" size={14} />Maya rated this reply helpful</div>
+                      </div>
+                      <div class="demo-ib-compose">
+                        <span class="demo-ib-draft"><span data-type="draft"></span><span class="demo-caret"></span><span class="demo-w-ph">Write a reply…</span></span>
+                        <span class="demo-ib-actions">
+                          <span class="demo-btn demo-btn-soft" data-k="suggest"><Icon name="sparkles" size={14} />Suggest reply</span>
+                          <span class="demo-btn" data-k="send-reply"><Icon name="send" size={14} />Send</span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <span class="demo-pointer" data-pointer>
+                <svg viewBox="0 0 24 24" width="22" height="22"><path d="M5 3l14 8-6.2 1.6L10 19z"></path></svg>
+              </span>
+            </div>
+
+            <button class="demo-play" type="button" data-play aria-label="Play the demo" disabled>
+              <svg class="demo-ico-play" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>
+              <svg class="demo-ico-pause" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"></path></svg>
+              <span class="demo-ico-replay"><Icon name="refresh" size={16} /></span>
+            </button>
+          </div>
+
+          <ol class="demo-chapters">
+            {
+              HOME.demo.chapters.map((chapter, i) => (
+                <li>
+                  <button class="demo-chapter" type="button" data-chapter={i} aria-pressed={i === HOME.demo.chapters.length - 1 ? 'true' : 'false'} disabled>
+                    <span class="demo-chapter-track"><i /></span>
+                    <span class="demo-chapter-title">
+                      <span class="demo-chapter-num">{i + 1}</span>
+                      {chapter.title}
+                    </span>
+                    <span class="demo-chapter-body">{chapter.body}</span>
+                  </button>
+                </li>
+              ))
+            }
+          </ol>
+          <p class="demo-caption" data-caption>{HOME.demo.chapters[HOME.demo.chapters.length - 1].body}</p>
         </div>
       </div>
     </section>
 
-    <section class="home-section" aria-labelledby="features-title">
+    <section class="home-pillars-band" aria-label="What you get">
       <div class="wrap">
-        <div class="home-head">
-          <p class="home-eyebrow">{HOME.features.eyebrow}</p>
-          <h2 id="features-title">{HOME.features.title}</h2>
-          <p class="home-sub">{HOME.features.body}</p>
-        </div>
-        <ul class="home-features">
+        <ul class="home-pillars">
           {
-            HOME.features.items.map(feature => (
-              <li class="home-feature">
-                <span class="home-icon-tile">
-                  <Icon name={feature.icon as IconName} />
+            HOME.pillars.map(pillar => (
+              <li>
+                <span class="tile">
+                  <Icon name={pillar.icon as IconName} size={20} />
                 </span>
-                <h3>{feature.title}</h3>
-                <p>{feature.body}</p>
+                <span>
+                  <b>{pillar.title}</b>
+                  <span>{pillar.body}</span>
+                </span>
               </li>
             ))
           }
@@ -91,84 +252,225 @@ const headline =
       </div>
     </section>
 
-    <section class="home-section home-band" id="how" aria-labelledby="how-title">
-      <div class="wrap">
-        <div class="home-head">
-          <p class="home-eyebrow">{HOME.how.eyebrow}</p>
-          <h2 id="how-title">{HOME.how.title}</h2>
+    <section class="home-section" id="features" aria-labelledby="features-title">
+      <div class="wrap home-stack">
+        <div class="home-head home-head-center">
+          <span class="kick"><Icon name="zap" size={14} />{HOME.features.eyebrow}</span>
+          <h2 id="features-title" class="h-section">{HOME.features.title} <span class="grad">{HOME.features.accent}</span></h2>
+          <p class="lede home-head-lede">{HOME.features.body}</p>
         </div>
-        <ol class="home-steps">
-          {
-            HOME.how.steps.map((step, i) => (
-              <li class="home-step">
-                <span class="home-step-num">{String(i + 1).padStart(2, '0')}</span>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-              </li>
-            ))
-          }
-        </ol>
+
+        <ul class="home-bento">
+          <li class="home-card home-card-wide">
+            <div class="home-card-text">
+              <span class="tile"><Icon name="sparkles" size={20} /></span>
+              <h3>{F.sources.title}</h3>
+              <p>{F.sources.body}</p>
+            </div>
+            <div class="home-vis home-vis-green" aria-hidden="true">
+              <div class="home-vis-chat">
+                <div class="demo-msg demo-msg-user">How do I reset my password?</div>
+                <div class="demo-msg demo-msg-ai">Choose <b>Forgot password</b> on the sign-in page. We email you a link that works for one hour.</div>
+                <div class="home-vis-srcs">
+                  <span class="home-vis-label">Sources</span>
+                  <span class="home-vis-src"><span><Icon name="file" size={14} />Reset a forgotten password</span><span>Account</span></span>
+                  <span class="home-vis-src"><span><Icon name="file" size={14} />Sign-in troubleshooting</span><span>Security</span></span>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="home-card">
+            <div class="home-card-text">
+              <span class="tile tile-b"><Icon name="search" size={20} /></span>
+              <h3>{F.search.title}</h3>
+              <p>{F.search.body}</p>
+            </div>
+            <div class="home-vis home-vis-blue" aria-hidden="true">
+              <div class="home-vis-search">
+                <div class="home-vis-input"><Icon name="search" size={14} />refund<span class="demo-caret is-blink"></span></div>
+                <div class="home-vis-hit"><b>Request a <mark>refund</mark></b><span>Billing</span></div>
+                <div class="home-vis-hit is-dim"><b><mark>Refund</mark> times by card</b><span>Billing</span></div>
+              </div>
+            </div>
+          </li>
+
+          <li class="home-card">
+            <div class="home-card-text">
+              <span class="tile tile-a"><Icon name="upload" size={20} /></span>
+              <h3>{F.files.title}</h3>
+              <p>{F.files.body}</p>
+            </div>
+            <div class="home-vis home-vis-amber" aria-hidden="true">
+              <div class="home-vis-files">
+                <span class="home-vis-file"><b>PDF</b>Returns policy</span>
+                <span class="home-vis-file"><b>DOCX</b>Onboarding guide</span>
+                <span class="home-vis-file"><b>MD</b>Shipping FAQ</span>
+                <span class="home-vis-drafts"><Icon name="check" size={14} />Drafts ready to review</span>
+              </div>
+            </div>
+          </li>
+
+          <li class="home-card home-card-wide">
+            <div class="home-card-text">
+              <span class="tile"><Icon name="inbox" size={20} /></span>
+              <h3>{F.inbox.title}</h3>
+              <p>{F.inbox.body}</p>
+            </div>
+            <div class="home-vis" aria-hidden="true">
+              <div class="home-vis-inbox">
+                <div class="home-vis-row">
+                  <span class="demo-av demo-av-a">M</span>
+                  <span class="demo-ib-text"><b>Maya R.</b><span>Wrong VAT number on invoice</span></span>
+                  <span class="demo-badge demo-badge-new">New</span>
+                </div>
+                <div class="home-vis-row">
+                  <span class="demo-av demo-av-b">L</span>
+                  <span class="demo-ib-text"><b>Leo P.</b><span>Can I export my data?</span></span>
+                  <span class="demo-badge">Pending</span>
+                </div>
+                <div class="home-vis-row">
+                  <span class="demo-av demo-av-c">S</span>
+                  <span class="demo-ib-text"><b>Sara K.</b><span>Sign-in code never arrives</span></span>
+                  <span class="demo-pill demo-pill-solved"><Icon name="check" size={14} />Solved</span>
+                </div>
+              </div>
+            </div>
+          </li>
+
+          <li class="home-card home-card-small">
+            <span class="tile"><Icon name="pencil" size={20} /></span>
+            <h3>{F.suggest.title}</h3>
+            <p>{F.suggest.body}</p>
+          </li>
+          <li class="home-card home-card-small">
+            <span class="tile tile-a"><Icon name="warning" size={20} /></span>
+            <h3>{F.health.title}</h3>
+            <p>{F.health.body}</p>
+          </li>
+          <li class="home-card home-card-small">
+            <span class="tile tile-b"><Icon name="flask" size={20} /></span>
+            <h3>{F.lab.title}</h3>
+            <p>{F.lab.body}</p>
+          </li>
+        </ul>
       </div>
     </section>
 
-    {
-      latest.length > 0 && (
-        <section class="home-section" aria-labelledby="blog-title">
-          <div class="wrap">
-            <div class="home-head home-head-row">
-              <h2 id="blog-title">{HOME.blog.title}</h2>
-              <a class="home-more" href="/blog/" data-astro-prefetch>
-                {HOME.blog.link}
-                <Icon name="arrow-right" size={16} />
-              </a>
-            </div>
-            <div class="grid grid-3">
-              {latest.map(post => (
-                <a class="post-card" href={postHref(post)} data-astro-prefetch>
-                  {post.data.cover ? (
-                    <Cover class="cover" src={post.data.cover} alt={post.data.coverAlt} width={640} height={360} sizes="(min-width: 1100px) 350px, (min-width: 640px) 50vw, 100vw" />
-                  ) : (
-                    <span class="cover cover-empty" aria-hidden="true" />
-                  )}
-                  <div class="post-card-body">
-                    <p class="meta">{formatDate(post.data.publishedAt)}</p>
-                    <h3>{post.data.title}</h3>
-                    <p class="muted small">{post.data.description}</p>
-                  </div>
-                </a>
-              ))}
-            </div>
+    <section class="home-section home-band" aria-labelledby="insights-title">
+      <div class="wrap home-split">
+        <div class="home-split-text">
+          <span class="kick home-kick-card"><Icon name="trending-up" size={14} />{HOME.insights.eyebrow}</span>
+          <h2 id="insights-title" class="h-section">{HOME.insights.title}</h2>
+          <p class="lede">{HOME.insights.body}</p>
+          <ul class="home-checks">
+            {
+              HOME.insights.points.map(point => (
+                <li>
+                  <span class="home-point-check">
+                    <Icon name="check" size={14} />
+                  </span>
+                  <span>
+                    <b>{point.title}</b>
+                    <span>{point.body}</span>
+                  </span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+        <div class="home-dash" aria-hidden="true">
+          <div class="home-dash-head"><b>This week</b><span>Example data</span></div>
+          <div class="home-dash-stats">
+            <span><small>Created</small><b>42</b></span>
+            <span><small>Solved</small><b>38</b></span>
+            <span><small>Rated helpful</small><b>31</b></span>
           </div>
-        </section>
-      )
-    }
+          <div class="home-dash-chart">
+            <span><b class="h40"></b><i class="h30"></i></span>
+            <span><b class="h60"></b><i class="h50"></i></span>
+            <span><b class="h50"></b><i class="h45"></i></span>
+            <span><b class="h80"></b><i class="h70"></i></span>
+            <span><b class="h70"></b><i class="h65"></i></span>
+            <span><b class="h45"></b><i class="h40"></i></span>
+            <span><b class="h90"></b><i class="h85"></i></span>
+          </div>
+          <div class="home-dash-legend"><span class="is-created">Created</span><span class="is-solved">Solved</span></div>
+        </div>
+      </div>
+    </section>
 
-    <section class="home-section" data-live="jobs" aria-labelledby="jobs-title" hidden>
+    <section class="home-section" aria-labelledby="trust-title">
       <div class="wrap">
-        <div class="home-head home-head-row">
-          <h2 id="jobs-title">{HOME.jobs.title}</h2>
-          <a class="home-more" href="/jobs/">
-            {HOME.jobs.link}
+        <div class="deep home-trust">
+          <span class="home-trust-kick">{HOME.trust.eyebrow}</span>
+          <h2 id="trust-title" class="h-section">{HOME.trust.title}</h2>
+          <ul class="home-trust-grid">
+            {
+              HOME.trust.items.map(item => (
+                <li>
+                  <span class="home-trust-icon">
+                    <Icon name={item.icon as IconName} size={18} />
+                  </span>
+                  <b>{item.title}</b>
+                  <span>{item.body}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="home-section home-section-flush" aria-labelledby="blog-title">
+      <div class="wrap home-stack home-stack-tight">
+        <div class="home-head-row">
+          <div class="home-head">
+            <span class="kick"><Icon name="pencil" size={14} />{HOME.blog.eyebrow}</span>
+            <h2 id="blog-title" class="h-section">{HOME.blog.title}</h2>
+          </div>
+          <a class="button button-secondary" href="/blog/" data-astro-prefetch>
+            {HOME.blog.link}
             <Icon name="arrow-right" size={16} />
           </a>
         </div>
-        <ul class="job-list" data-list data-remote-label={HOME.jobs.remote}></ul>
+
+        {
+          latest.length > 0 ? (
+            <div class="post-grid">
+              {latest.map((post, i) => (
+                <PostTile post={post} index={i} />
+              ))}
+            </div>
+          ) : (
+            <div class="empty-box home-empty-surface">
+              <span class="tile">
+                <Icon name="pencil" size={20} />
+              </span>
+              <strong>{HOME.blog.empty}</strong>
+              <p>{HOME.blog.emptyBody}</p>
+            </div>
+          )
+        }
       </div>
     </section>
 
     <section class="home-section" aria-labelledby="faq-title">
-      <div class="wrap home-faq-grid">
+      <div class="wrap home-faq-wrap">
         <div class="home-head">
-          <p class="home-eyebrow">{HOME.faq.eyebrow}</p>
-          <h2 id="faq-title">{HOME.faq.title}</h2>
+          <span class="kick">{HOME.faq.eyebrow}</span>
+          <h2 id="faq-title" class="h-section">{HOME.faq.title}</h2>
+          <p class="lede">{HOME.faq.body}</p>
         </div>
         <div class="home-faq">
           {
-            HOME.faq.items.map(item => (
-              <details>
+            HOME.faq.items.map((item, i) => (
+              <details name="home-faq" open={i === 0}>
                 <summary>
                   {item.q}
-                  <Icon name="plus" size={20} class="home-faq-icon" />
+                  <span class="home-faq-pm">
+                    <Icon name="plus" size={16} />
+                  </span>
                 </summary>
                 <p>{item.a}</p>
               </details>
@@ -178,16 +480,20 @@ const headline =
       </div>
     </section>
 
-    <section class="home-section home-section-last" data-guest-only aria-labelledby="cta-title">
+    <section class="home-section home-section-flush" aria-labelledby="cta-title">
       <div class="wrap">
-        <div class="home-cta">
-          <div>
-            <h2 id="cta-title" data-brand-text={HOME.cta.title}>{withName(HOME.cta.title, name)}</h2>
-            <p>{HOME.cta.body}</p>
-          </div>
-          <div class="home-cta-actions">
-            <a class="button home-button-lg home-cta-primary" href="/account/register/" data-astro-prefetch>{HOME.cta.primary}</a>
-            <a class="button home-button-lg home-cta-ghost" href="/account/login/" data-astro-prefetch>{HOME.cta.secondary}</a>
+        <div class="deep cta">
+          <h2 id="cta-title">{HOME.cta.title}</h2>
+          <p>{HOME.cta.body}</p>
+          <div class="cta-actions">
+            <button class="button button-white button-lg" type="button" data-hd-open="ask">
+              <Icon name="sparkles" size={18} />
+              {HOME.cta.ask}
+            </button>
+            <a class="button button-line button-lg" href="/help/">
+              {HOME.cta.help}
+              <Icon name="arrow-right" size={18} />
+            </a>
           </div>
         </div>
       </div>
@@ -196,46 +502,322 @@ const headline =
 </Base>
 
 <script>
-  import type {JobsPage} from '../lib/types';
+  /**
+   * The chat demo's player. A clock (`t`, ms into the chapter) runs on requestAnimationFrame
+   * only while playing; each chapter is a list of timed steps on elements of the drawing:
+   *   show / hide  `[data-s]` (hidden until shown)       on / off  `[data-k]` (a state class)
+   *   type         `[data-type]`, letter by letter     point / click  the pointer
+   *   screen       the website or the inbox
+   * Jumping to a chapter rebuilds the end state of the ones before it instantly. Words come
+   * from the markup (`from`: copy another element's text), never from here.
+   */
+  type Step =
+    | {at: number; show: string}
+    | {at: number; hide: string}
+    | {at: number; on: string}
+    | {at: number; off: string}
+    | {at: number; type: string; ms: number; from?: string}
+    | {at: number; clear: string}
+    | {at: number; point: string}
+    | {at: number; click: string}
+    | {at: number; screen: 'site' | 'inbox'};
+  interface Chapter {
+    ms: number;
+    steps: Step[];
+  }
 
-  // Client navigation (ClientRouter): a bundled script runs once, so this page's code runs on
-  // every `astro:page-load` (the first load, each navigation, back/forward) while it is this page.
-  document.addEventListener('astro:page-load', () => {
-    if (!document.querySelector('[data-live="jobs"]')) return;
-    /** One element with text: never HTML from an answer. */
-    const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = '') => {
-      const node = document.createElement(tag);
-      if (className) node.className = className;
-      if (text) node.textContent = text;
-      return node;
+  const CHAPTERS: Chapter[] = [
+    {
+      // Ask
+      ms: 4200,
+      steps: [
+        {at: 0, screen: 'site'},
+        {at: 200, point: 'compose'},
+        {at: 700, type: 'compose', from: 'q1', ms: 1500},
+        {at: 2500, point: 'send'},
+        {at: 2900, click: 'send'},
+        {at: 3000, clear: 'compose'},
+        {at: 3000, show: 'q1'},
+      ],
+    },
+    {
+      // Answer
+      ms: 7400,
+      steps: [
+        {at: 0, show: 'search1'},
+        {at: 1500, hide: 'search1'},
+        {at: 1500, show: 'a1'},
+        {at: 1500, type: 'a1', ms: 2200},
+        {at: 3900, show: 'src1'},
+        {at: 4700, show: 'help1'},
+        {at: 5300, point: 'thumb'},
+        {at: 5800, click: 'thumb'},
+        {at: 5800, on: 'thumb'},
+      ],
+    },
+    {
+      // Hand off
+      ms: 9400,
+      steps: [
+        {at: 0, point: 'compose'},
+        {at: 400, type: 'compose', from: 'q2', ms: 1600},
+        {at: 2200, point: 'send'},
+        {at: 2600, click: 'send'},
+        {at: 2700, clear: 'compose'},
+        {at: 2700, show: 'q2'},
+        {at: 3200, show: 'search2'},
+        {at: 4500, hide: 'search2'},
+        {at: 4500, show: 'a2'},
+        {at: 4500, type: 'a2', ms: 2000},
+        {at: 6700, show: 'ho'},
+        {at: 7100, point: 'person'},
+        {at: 7600, click: 'person'},
+        {at: 7800, hide: 'ho'},
+        {at: 7800, show: 'sent'},
+      ],
+    },
+    {
+      // Solve
+      ms: 11000,
+      steps: [
+        {at: 0, screen: 'inbox'},
+        {at: 700, show: 'row'},
+        {at: 1500, point: 'open-row'},
+        {at: 2000, click: 'open-row'},
+        {at: 2000, on: 'open-row'},
+        {at: 2000, show: 'conv'},
+        {at: 3000, point: 'suggest'},
+        {at: 3500, click: 'suggest'},
+        {at: 3500, on: 'suggest'},
+        {at: 4200, off: 'suggest'},
+        {at: 4200, type: 'draft', from: 'reply', ms: 2400},
+        {at: 7000, point: 'send-reply'},
+        {at: 7500, click: 'send-reply'},
+        {at: 7600, clear: 'draft'},
+        {at: 7600, show: 'reply'},
+        {at: 7600, show: 'solved'},
+        {at: 8800, show: 'rated'},
+      ],
+    },
+  ];
+
+  const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function bindDemo(root: HTMLElement) {
+    if (root.dataset.bound) return;
+    const stage = root.querySelector<HTMLElement>('[data-stage]');
+    const pointer = root.querySelector<HTMLElement>('[data-pointer]');
+    const url = root.querySelector<HTMLElement>('[data-url]');
+    const play = root.querySelector<HTMLButtonElement>('[data-play]');
+    const caption = root.querySelector<HTMLElement>('[data-caption]');
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-chapter]')];
+    if (!stage || !pointer || !url || !play || !caption || buttons.length !== CHAPTERS.length) return;
+    root.dataset.bound = '1';
+
+    // The full text of every typed element, kept before the first reset empties it.
+    const full = new Map<HTMLElement, string>();
+    for (const el of stage.querySelectorAll<HTMLElement>('[data-type]')) full.set(el, el.textContent ?? '');
+    const textOf = (key: string): string => {
+      const el = stage.querySelector<HTMLElement>(`[data-s="${key}"]`);
+      if (!el) return '';
+      const typed = el.querySelector<HTMLElement>('[data-type]');
+      if (typed) return full.get(typed) ?? '';
+      return (el.querySelector<HTMLElement>('[data-text]') ?? el).textContent?.trim() ?? '';
+    };
+    const find = (key: string) => stage.querySelector<HTMLElement>(`[data-s="${key}"], [data-k="${key}"]`);
+    const typed = (key: string) => stage.querySelector<HTMLElement>(`[data-type="${key}"]`);
+    const keyEl = (key: string) => {
+      if (key === 'compose') return stage.querySelector<HTMLElement>('.demo-w-input');
+      return find(key);
     };
 
-    async function live<T>(name: string, path: string, render: (data: T, list: HTMLElement) => number) {
-      const section = document.querySelector<HTMLElement>(`[data-live="${name}"]`);
-      const list = section?.querySelector<HTMLElement>('[data-list]');
-      if (!section || !list) return;
-      try {
-        const res = await fetch(path, {headers: {accept: 'application/json'}});
-        if (!res.ok) return;
-        if (render((await res.json()) as T, list) > 0) section.hidden = false;
-      } catch {
-        // The section stays hidden: the page is complete without it.
+    let chapter = CHAPTERS.length - 1;
+    let t = 0;
+    let next = 0;
+    let playing = false;
+    let ended = true;
+    let frame = 0;
+    let last = 0;
+    let typers: {el: HTMLElement; text: string; start: number; ms: number}[] = [];
+    let pausedByScroll = false;
+    let started = false;
+
+    const setTrack = (i: number, value: number) => {
+      buttons[i].querySelector<HTMLElement>('.demo-chapter-track i')?.style.setProperty('--p', String(value));
+    };
+
+    const markChapter = () => {
+      buttons.forEach((button, i) => {
+        button.setAttribute('aria-pressed', String(i === chapter));
+        setTrack(i, i < chapter ? 1 : i > chapter ? 0 : Math.min(1, t / CHAPTERS[i].ms));
+      });
+      caption.textContent = buttons[chapter].querySelector('.demo-chapter-body')?.textContent ?? '';
+    };
+
+    const setState = () => {
+      root.classList.toggle('is-playing', playing);
+      root.classList.toggle('is-ended', ended && !playing);
+      play.setAttribute('aria-label', playing ? 'Pause the demo' : ended ? 'Play the demo again' : 'Play the demo');
+    };
+
+    const movePointer = (key: string) => {
+      const target = keyEl(key);
+      if (!target) return;
+      const box = target.getBoundingClientRect();
+      if (box.width === 0) return; // Not drawn at this width (the inbox list on a phone).
+      const frameBox = stage.getBoundingClientRect();
+      const x = box.left - frameBox.left + box.width * 0.6;
+      const y = box.top - frameBox.top + box.height * 0.55;
+      pointer.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      pointer.classList.add('is-on');
+    };
+
+    /** One step: `live` animates (typing, the pointer); otherwise its end state at once. */
+    const run = (step: Step, live: boolean) => {
+      if ('screen' in step) {
+        stage.classList.toggle('is-inbox', step.screen === 'inbox');
+        url.textContent = (step.screen === 'inbox' ? url.dataset.inbox : url.dataset.site) ?? '';
+        if (live) pointer.classList.remove('is-on');
+      } else if ('show' in step) find(step.show)?.classList.add('is-on');
+      else if ('hide' in step) find(step.hide)?.classList.remove('is-on');
+      else if ('on' in step) find(step.on)?.classList.add('is-on');
+      else if ('off' in step) find(step.off)?.classList.remove('is-on');
+      else if ('clear' in step) {
+        const el = typed(step.clear);
+        if (el) el.textContent = '';
+        typers = typers.filter(typer => typer.el !== el);
+      } else if ('type' in step) {
+        const el = typed(step.type);
+        if (!el) return;
+        const text = step.from ? textOf(step.from) : (full.get(el) ?? '');
+        if (live) {
+          el.textContent = '';
+          typers.push({el, text, start: step.at, ms: step.ms});
+        } else el.textContent = text;
+      } else if ('point' in step) {
+        if (live) movePointer(step.point);
+      } else if ('click' in step && live) {
+        const el = keyEl(step.click);
+        el?.classList.add('is-pressed');
+        pointer.classList.add('is-click');
+        window.setTimeout(() => {
+          el?.classList.remove('is-pressed');
+          pointer.classList.remove('is-click');
+        }, 260);
       }
+    };
+
+    const reset = () => {
+      typers = [];
+      stage.classList.remove('is-inbox');
+      for (const el of stage.querySelectorAll<HTMLElement>('[data-s], [data-k]')) el.classList.remove('is-on', 'is-pressed');
+      for (const el of stage.querySelectorAll<HTMLElement>('[data-type]')) el.textContent = '';
+      pointer.classList.remove('is-on', 'is-click');
+      url.textContent = url.dataset.site ?? '';
+    };
+
+    /** Go to chapter `i`: the chapters before it at their end state, this one from its start (or its end). */
+    const seek = (i: number, atEnd: boolean) => {
+      reset();
+      for (let c = 0; c < i + (atEnd ? 1 : 0); c++) for (const step of CHAPTERS[c].steps) run(step, false);
+      chapter = i;
+      t = atEnd ? CHAPTERS[i].ms : 0;
+      next = atEnd ? CHAPTERS[i].steps.length : 0;
+      markChapter();
+    };
+
+    const tick = (now: number) => {
+      frame = 0;
+      if (!root.isConnected) return stop();
+      const dt = Math.min(100, now - last);
+      last = now;
+      t += dt;
+      const steps = CHAPTERS[chapter].steps;
+      while (next < steps.length && steps[next].at <= t) run(steps[next++], true);
+      typers = typers.filter(typer => {
+        const share = Math.min(1, (t - typer.start) / typer.ms);
+        typer.el.textContent = typer.text.slice(0, Math.round(typer.text.length * share));
+        return share < 1;
+      });
+      if (t >= CHAPTERS[chapter].ms) {
+        if (chapter === CHAPTERS.length - 1) {
+          t = CHAPTERS[chapter].ms;
+          markChapter();
+          ended = true;
+          return stop();
+        }
+        chapter += 1;
+        t = 0;
+        next = 0;
+      }
+      markChapter();
+      frame = requestAnimationFrame(tick);
+    };
+
+    const start = () => {
+      if (playing) return;
+      if (ended) seek(0, false);
+      ended = false;
+      playing = true;
+      started = true;
+      pausedByScroll = false;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+      setState();
+    };
+
+    function stop() {
+      playing = false;
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      setState();
     }
 
-    void live<JobsPage>('jobs', '/site-api/jobs', (data, list) => {
-      for (const job of data.jobs.slice(0, 3)) {
-        const row = el('a', 'job-row');
-        row.href = `/jobs/${encodeURIComponent(job.slug)}/`;
-        const text = el('div');
-        text.append(el('h3', 'job-title', job.title), el('p', 'muted', `${job.company} · ${job.location}`));
-        row.append(text);
-        if (job.remote) row.append(el('span', 'chip chip-tag', list.dataset.remoteLabel || 'Remote'));
-        const item = el('li');
-        item.append(row);
-        list.append(item);
-      }
-      return Math.min(3, data.jobs.length);
-    });
+    play.addEventListener('click', () => (playing ? stop() : start()));
+    buttons.forEach((button, i) =>
+      button.addEventListener('click', () => {
+        const wasPlaying = playing || !reducedMotion();
+        stop();
+        ended = false;
+        if (wasPlaying) {
+          seek(i, false);
+          start();
+        } else {
+          // Reduced motion: the chapter's end state, no movement until Play.
+          seek(i, true);
+          ended = i === CHAPTERS.length - 1;
+          setState();
+        }
+      })
+    );
+
+    // Plays the first time it is well on screen; pauses off screen, resumes when back.
+    const observer = new IntersectionObserver(
+      entries => {
+        if (!root.isConnected) return observer.disconnect();
+        const visible = entries.some(entry => entry.isIntersecting);
+        if (visible && !started && !reducedMotion()) start();
+        else if (visible && pausedByScroll) start();
+        else if (!visible && playing) {
+          stop();
+          pausedByScroll = true;
+        }
+      },
+      {threshold: 0.35}
+    );
+    observer.observe(stage);
+
+    // Live: the drawing now follows the player (CSS hides what has not happened yet).
+    root.classList.add('is-live');
+    play.disabled = false;
+    for (const button of buttons) button.disabled = false;
+    seek(CHAPTERS.length - 1, true);
+    setState();
+  }
+
+  // Client navigation (ClientRouter): this runs on every `astro:page-load` while it is this page.
+  document.addEventListener('astro:page-load', () => {
+    const demo = document.querySelector<HTMLElement>('[data-demo]');
+    if (demo) bindDemo(demo);
   });
 </script>

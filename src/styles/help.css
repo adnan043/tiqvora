@@ -1,0 +1,776 @@
+/*
+ * The public help center (src/pages/help/**): its home, a topic, an article and search.
+ * Imported by those pages only. Tokens only, so dark mode follows on its own; the shared
+ * pieces (page-top, crumbs, row-link, help-box, empty-box, tags, tiles, prose, buttons)
+ * are site.css's.
+ */
+
+main.help {
+  flex: 1;
+  padding-bottom: var(--space-28);
+}
+
+.help .wrap.narrow-lg {
+  max-width: 880px;
+}
+
+.help .help-section {
+  margin-top: var(--space-24);
+}
+
+.help .help-section-first {
+  margin-top: var(--space-12);
+}
+
+.help .help-section-last {
+  margin-top: var(--space-24);
+}
+
+.help .help-section-head {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  margin-bottom: var(--space-10);
+}
+
+.help .help-section-head h2 {
+  margin: 0;
+}
+
+.help .help-kick-card {
+  background: var(--card);
+}
+
+/* A full-width soft band (popular articles on the help home). */
+.help .help-band {
+  margin-top: var(--space-24);
+  padding: var(--space-24) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.help .help-band + .help-section-last {
+  margin-top: var(--space-24);
+}
+
+@media (max-width: 1024px) {
+  .help .help-section,
+  .help .help-section-last,
+  .help .help-band {
+    margin-top: var(--space-16);
+  }
+
+  .help .help-band {
+    padding: var(--space-16) 0;
+  }
+
+  main.help {
+    padding-bottom: var(--space-18);
+  }
+}
+
+/* --------------------------------------------------------------- hero -- */
+
+.help .help-hero {
+  padding-bottom: var(--space-18);
+}
+
+.help .help-hero-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  text-align: center;
+}
+
+.help .help-hero h1 {
+  margin: var(--space-2) 0 0;
+  max-width: 820px;
+  font-size: var(--text-help-hero);
+  line-height: 1;
+}
+
+.help .help-hero .lede {
+  max-width: 560px;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------- search -- */
+
+.help .help-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+}
+
+.help .help-search-hero {
+  max-width: 640px;
+  margin-top: var(--space-6);
+}
+
+.help .help-search-label {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+  color: var(--muted);
+}
+
+.help .help-search-box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2-5);
+  min-height: 56px;
+  padding: var(--space-1-5) var(--space-1-5) var(--space-1-5) var(--space-4-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  box-shadow: var(--sh-md);
+  transition:
+    border-color 0.2s var(--ease),
+    box-shadow 0.2s var(--ease);
+}
+
+.help .help-search-hero .help-search-box {
+  min-height: 66px;
+  padding: 0 var(--space-2) 0 var(--space-5-5);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--sh-green);
+}
+
+.help .help-search-box:focus-within {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 5px var(--halo),
+    var(--sh-md);
+}
+
+.help .help-search-hero .help-search-box:focus-within {
+  box-shadow:
+    0 0 0 5px var(--halo),
+    var(--sh-green);
+}
+
+.help .help-search-box[data-invalid] {
+  border-color: var(--danger);
+}
+
+.help .help-search-box[data-invalid]:focus-within {
+  box-shadow: 0 0 0 5px var(--danger-soft);
+}
+
+.help .help-search-box > .icon {
+  flex: none;
+  color: var(--subtle);
+}
+
+.help .help-search-box input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-lg);
+  outline: none;
+}
+
+.help .help-search-box input::placeholder {
+  color: var(--subtle);
+}
+
+.help .help-search-box input:focus-visible {
+  box-shadow: none;
+}
+
+.help .help-search-hero .help-search-box .button {
+  min-height: var(--control-lg);
+}
+
+.help .help-search-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+@media (max-width: 640px) {
+  .help .help-search-box,
+  .help .help-search-hero .help-search-box {
+    flex-wrap: wrap;
+    padding: var(--space-2);
+    border-radius: var(--radius-2xl);
+  }
+
+  .help .help-search-box > .icon {
+    display: none;
+  }
+
+  .help .help-search-box input {
+    flex-basis: 100%;
+    padding: 0 var(--space-2);
+  }
+
+  .help .help-search-box .button {
+    width: 100%;
+  }
+}
+
+/* ------------------------------------------------------------- topics -- */
+
+.help .help-categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help .help-categories li {
+  display: flex;
+}
+
+.help .help-category {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    border-color 0.3s var(--ease),
+    box-shadow 0.3s var(--ease),
+    transform 0.3s var(--ease);
+}
+
+.help .help-category:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--sh-lg);
+  transform: translateY(-3px);
+}
+
+.help .help-category-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.help .help-category h3 {
+  margin: 0;
+  font-family: var(--font-brand);
+  font-size: var(--text-card);
+  line-height: 27px;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.help .help-category p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.help .help-category-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--subtle);
+}
+
+.help .help-category-arrow {
+  color: var(--subtle);
+  transition:
+    transform 0.2s var(--ease),
+    color 0.2s var(--ease);
+}
+
+.help .help-category:hover .help-category-arrow {
+  transform: translateX(3px);
+  color: var(--accent-text);
+}
+
+@media (max-width: 1024px) {
+  .help .help-categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .help .help-categories {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Rows of articles: two columns on the home, one on a topic and in search. */
+.help .help-rows {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help .help-rows-one {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2-5);
+}
+
+.help .help-rows li {
+  display: flex;
+  min-width: 0;
+}
+
+.help .help-rows .row-link {
+  flex: 1;
+  min-width: 0;
+}
+
+.help .help-rows .row-link-meta {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 1024px) {
+  .help .help-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.help .help-hit .row-link-text {
+  gap: var(--space-1);
+}
+
+.help .help-hit-tag {
+  align-self: flex-start;
+}
+
+.help .help-hit .row-link-meta[hidden] {
+  display: none;
+}
+
+/* A topic's head: its icon beside the title. */
+.help .help-topic-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+  margin-top: var(--space-2);
+}
+
+.help .help-topic-head h1 {
+  margin: 0;
+}
+
+.help .help-topic-head .lede {
+  margin: var(--space-2) 0 0;
+}
+
+.help .help-tile-lg {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-2xl);
+}
+
+@media (max-width: 640px) {
+  .help .help-topic-head {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+}
+
+/* "Didn't find what you need?": a search box and the way to a person. */
+.help .help-more {
+  display: grid;
+  gap: var(--space-4);
+  margin-top: var(--space-16);
+  padding: var(--space-8);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--tint);
+}
+
+.help .help-more h2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-semibold);
+}
+
+.help .help-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: inherit;
+  gap: var(--space-2);
+}
+
+.help .empty-box .help-more-actions {
+  justify-content: center;
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 640px) {
+  .help .help-more {
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
+.help .help-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-lg);
+  background: var(--danger-soft);
+  color: var(--ink);
+}
+
+.help .help-error p {
+  margin: 0;
+}
+
+/* Search results: the line above them and the placeholders. */
+.help .help-results-summary {
+  margin: 0 0 var(--space-4);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.help .help-results-summary:empty {
+  display: none;
+}
+
+.help .help-skeleton .list-skeleton-row {
+  border-radius: var(--radius-2xl);
+}
+
+/* ------------------------------------------------------------ article -- */
+
+.help .help-article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  color: var(--subtle);
+}
+
+.help .help-article-meta .tag {
+  text-decoration: none;
+}
+
+.help .help-article-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.help .help-article-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-16);
+  padding-top: var(--space-12);
+}
+
+/* "On this page" (or the topic's other articles), sticky beside the article on wide screens. */
+.help .help-aside {
+  flex: 0 0 210px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+@media (min-width: 1025px) {
+  .help .help-aside {
+    position: sticky;
+    top: 96px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+  }
+}
+
+.help .help-aside-title {
+  margin: 0;
+  padding: 0 var(--space-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+  color: var(--subtle);
+}
+
+.help .help-toc {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.help .help-toc a {
+  display: block;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  text-decoration: none;
+  transition:
+    background-color 0.16s var(--ease),
+    color 0.16s var(--ease);
+}
+
+.help .help-toc a:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.help .help-toc a[aria-current] {
+  color: var(--accent-text);
+  font-weight: var(--weight-medium);
+  background: var(--tint);
+}
+
+.help .help-aside-foot {
+  margin: var(--space-3) var(--space-3) 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.help .help-aside-foot .arrow-link {
+  font-weight: var(--weight-medium);
+}
+
+.help .help-aside-foot .arrow-link:hover .icon {
+  transform: translateX(-3px);
+}
+
+@media (max-width: 1024px) {
+  .help .help-aside {
+    display: none;
+  }
+}
+
+.help .help-article {
+  flex: 999 1 560px;
+  min-width: 0;
+  max-width: var(--container-narrow);
+}
+
+/* The article's own touches on the shared prose (site.css): steps sit 14px from their number,
+   a table's first column is its label, code blocks name their language, tables keep a frame. */
+.help .prose ol > li {
+  padding-left: calc(var(--space-7) + var(--space-3-5));
+}
+
+.help .prose td:first-child {
+  font-weight: var(--weight-medium);
+}
+
+.help .prose .codebox-bar {
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1-5) var(--space-2) var(--space-1-5) var(--space-4);
+}
+
+.help .prose .codebox-lang {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--subtle);
+}
+
+.help .prose .codebox-bar .button {
+  gap: var(--space-1-5);
+}
+
+/* Set by the page around each table: the frame scrolls, the table fills it. */
+.help .prose .tablebox {
+  margin-top: var(--space-5);
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.help .prose .tablebox table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  border-collapse: collapse;
+}
+
+.help .prose .tablebox + p {
+  margin-top: var(--space-3-5);
+}
+
+/* "> **Warning:** …": the amber callout with a warning mark. */
+.help .prose blockquote.callout-warn {
+  background: var(--warning-soft);
+}
+
+.help .prose blockquote.callout-warn::before {
+  background: var(--warning);
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+}
+
+/* "Did this article help?" */
+.help .help-feedback {
+  margin-top: var(--space-14);
+  padding: var(--space-5) var(--space-5) var(--space-5) var(--space-6);
+  box-shadow: var(--sh-sm);
+}
+
+.help .help-feedback-ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.help .help-feedback h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-semibold);
+}
+
+.help .help-feedback-buttons {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.help .help-feedback-buttons .button {
+  min-width: 80px;
+}
+
+.help .help-feedback-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+}
+
+.help .help-feedback-done:focus {
+  outline: none;
+}
+
+.help .help-feedback-done {
+  min-height: var(--control-sm);
+}
+
+.help .help-feedback-done p {
+  flex: 1;
+  margin: 0;
+  min-width: 200px;
+}
+
+.help .help-feedback-done strong {
+  font-weight: var(--weight-semibold);
+}
+
+.help .help-feedback-quiet {
+  color: var(--muted);
+}
+
+.help .help-feedback-done p:empty {
+  display: none;
+}
+
+.help .help-feedback-done[data-tone='error'] p {
+  color: var(--danger);
+}
+
+.help .help-feedback:not([data-done]) .help-feedback-done:has(p:empty) {
+  display: none;
+}
+
+.help .help-feedback:not([data-done]) .help-feedback-done {
+  margin-top: var(--space-3);
+}
+
+.help .help-feedback-ok {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+.help .help-feedback-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .help .help-feedback[data-done] .help-feedback-done {
+    animation: site-rise 0.3s var(--ease);
+  }
+}
+
+.help .help-related {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3-5);
+  margin-top: var(--space-12);
+}
+
+.help .help-related h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: 24px;
+  font-weight: var(--weight-semibold);
+}
+
+.help .help-related-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.help .help-related-list .row-link-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.help .help-article .help-box {
+  margin-top: var(--space-12);
+}
+
+/* The fallback beside the chat buttons: shown only while the chat isn't on the page. */
+body.site:has(.hd-root.hd-ready) .help [data-hd-fallback] {
+  display: none;
+}

@@ -8,8 +8,15 @@
  * Signed out / no access: pass the prompt as the slot; it renders
  * centered on the same full-height canvas.
  */
+import {FALLBACK_NAME} from '../content/site';
 import '../styles/global.css';
 import '../styles/app.css';
+// The help desk's dashboard screens: the inbox (.screen-inbox*) and My support (.screen-support*).
+import '../styles/inbox.css';
+import '../styles/support.css';
+// Phase 5: the Overview tiles and Analytics tabs (.screen-overview / .screen-analytics), and Knowledge files (.screen-files).
+import '../styles/reports.css';
+import '../styles/files.css';
 
 import type {Site, Viewer} from '../lib/types';
 
@@ -21,7 +28,7 @@ interface Props {
 }
 
 const {site, viewer, title} = Astro.props;
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 ---
 
 <!doctype html>

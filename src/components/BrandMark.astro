@@ -4,6 +4,7 @@
  * `initial-data` carries no description and no brand colour, so name + logo is
  * the whole brand.
  */
+import {FALLBACK_NAME} from '../content/site';
 import type {Site} from '../lib/types';
 import {initials} from '../lib/format';
 
@@ -17,7 +18,7 @@ interface Props {
 }
 
 const {site, size = 32} = Astro.props;
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 ---
 
 {

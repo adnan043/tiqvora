@@ -1,0 +1,110 @@
+/* ---------- My support (src/portal/screens/support.tsx): the customer's own requests ----------
+   Tokens only (docs/design-system.md, tests/design-tokens.test.ts). Breakpoints 640 / 1024 / 1280. */
+
+.screen-support-main {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* Two columns (above 1024px): the conversation grows with its messages up to about one screen
+   (the viewport less the top bar, the page head and the card's title), then scrolls inside its
+   card, so a short conversation always shows whole and a long one never pushes the reply box
+   more than a screen away. Narrower, the thread flows in the page: never a scroll area inside
+   the page's scroll. */
+.screen-support-thread {
+  padding: var(--space-4) var(--space-5);
+}
+
+@media (min-width: 1025px) {
+  .screen-support-thread {
+    max-height: max(20rem, calc(100dvh - 16rem));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+.screen-support-thread:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.screen-support-earlier {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+/* "New reply" next to a request's subject in the list. */
+.screen-support-unread {
+  display: inline-flex;
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+
+/* Focus lands here after a rating: no ring around a message that is not a control. */
+.screen-support-thanks:focus {
+  outline: none;
+}
+
+/* "This is solved" in the About card's foot: a line of why, then the button. */
+.screen-support-solve {
+  display: grid;
+  flex: 1;
+  justify-items: start;
+  gap: var(--space-3);
+}
+
+.screen-support-solve p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  /* A flush card already pads its body on a phone: no second inset, so messages line up with
+     the card's title and use the phone's whole width. */
+  .screen-support-thread {
+    padding: 0;
+  }
+
+  /* Tap targets ≥ 40px on a phone: small buttons ("Show earlier messages") too. */
+  .screen-support .button.button-sm {
+    min-height: var(--control);
+  }
+
+  .screen-support-unread {
+    display: flex;
+    margin-left: 0;
+    margin-top: var(--space-1);
+  }
+}
+
+/* "You told us this is solved" takes focus after "Yes, it's solved" (its button is gone): no ring
+   around text that is not a control. */
+.screen-support-confirmed {
+  margin: 0;
+}
+
+.screen-support-confirmed:focus {
+  outline: none;
+}
+
+/* "Yes, it's solved" and "No, I still need help" side by side; stacked when they don't fit. */
+.screen-support-solve-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  /* "Yes" and "No" stacked, the same width, edges lined up. */
+  .screen-support-solve-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    width: 100%;
+  }
+
+  .screen-support-solve-actions .button {
+    justify-content: center;
+  }
+}

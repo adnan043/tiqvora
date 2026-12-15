@@ -1,4 +1,5 @@
-import type {QueryClient} from '@tanstack/react-query';
+import {FALLBACK_NAME} from '../content/site';
+import {type QueryClient, useQuery} from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
   createRoute,
@@ -13,24 +14,52 @@ import {
 } from '@tanstack/react-router';
 import {useEffect, useRef, useState} from 'react';
 
+import {isQuestionFilter, isReportRange, type QuestionFilter, type ReportRange} from '../lib/helpdesk-report-types';
+import {clearHelpdeskStorage} from '../lib/helpdesk-storage';
+import {QUEUES, type Queue, TICKET_PRIORITIES} from '../lib/helpdesk-tickets';
+import type {TicketPriority} from '../lib/helpdesk-tones';
+import {HEALTH_STATES, HEALTH_TYPES, type HealthState, type HealthType} from '../lib/knowledge-health-types';
 import type {Abilities} from '../lib/types';
 import {logout} from '../platform/browser';
 import {
   auditQuery,
   firstAuditQuery,
-  firstJobsQuery,
   firstUsersQuery,
+  healthIssueQuery,
+  healthIssuesQuery,
   healthQuery,
-  manageJobsQuery,
+  helpdeskOverviewQuery,
+  helpdeskQuestionsQuery,
+  helpdeskReportQuery,
+  helpdeskSettingsQuery,
+  helpdeskStatsQuery,
+  helpdeskTopQuery,
+  helpdeskWeeksQuery,
+  inboxAgentsQuery,
+  inboxTicketQuery,
+  inboxTicketsQuery,
+  KB_ALL_ARTICLES,
+  KB_DRAFTS,
+  kbArticlesQuery,
+  kbCategoriesQuery,
+  kbFilesQuery,
+  kbFilesUsageQuery,
+  kbSnippetsQuery,
   meQuery,
   permissionsQuery,
   rolesQuery,
+  savedRepliesQuery,
   sessionsQuery,
   siteQuery,
+  supportTicketQuery,
+  supportTicketsQuery,
+  supportUnreadQuery,
+  testCasesQuery,
+  testRunQuery,
   twoFactorQuery,
   usersQuery,
 } from './queries';
-import {useMe, useSite} from './shared';
+import {ticketNumberOf, useMe, useSite} from './shared';
 import {
   Avatar,
   Button,
@@ -69,6 +98,17 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     /** The screen's name: the top bar's `<h1>` and the tab's title. */
     title?: string;
+    /**
+     * `'full'`: the screen fills the whole area under the top bar, edge to edge, with no page
+     * padding or max width, and scrolls its own panes (the inbox). The shell sets
+     * `data-layout="full"` on `.app-shell` (src/styles/app.css, shell section).
+     */
+    layout?: 'full';
+    /**
+     * Who the full layout is for: a visitor whose `abilities[ability]` is false gets the normal
+     * layout (the screen shows them its "not for you" state in a normal page).
+     */
+    layoutAbility?: keyof Abilities;
   }
 }
 
@@ -109,7 +149,15 @@ export function RouteError({error}: ErrorComponentProps) {
   );
 }
 
-type NavItem = {to: string; label: string; icon: IconName; exact?: boolean; ability?: keyof Abilities};
+type NavItem = {
+  to: string;
+  label: string;
+  icon: IconName;
+  exact?: boolean;
+  ability?: keyof Abilities;
+  /** A count next to the label: `unread` = my requests with a reply I haven't seen. */
+  badge?: 'unread';
+};
 
 /**
  * The sidebar, in groups. `ability` hides an item the visitor may not use;
@@ -121,22 +169,40 @@ const NAV_GROUPS: {label: string; items: NavItem[]}[] = [
     label: 'Workspace',
     items: [
       {to: '/', label: 'Overview', icon: 'dashboard', exact: true},
+      // Not exact: `/support/1042` keeps it active.
+      {to: '/support', label: 'My support', icon: 'message-square', badge: 'unread'},
       {to: '/account', label: 'Your account', icon: 'user'},
+    ],
+  },
+  {
+    label: 'Knowledge base',
+    items: [
+      {to: '/articles', label: 'Articles', icon: 'file', ability: 'editKnowledge'},
+      {to: '/categories', label: 'Categories', icon: 'menu', ability: 'editKnowledge'},
+      {to: '/snippets', label: 'Snippets', icon: 'layers', ability: 'editKnowledge'},
+      {to: '/import', label: 'Import', icon: 'database', ability: 'editKnowledge'},
+      {to: '/files', label: 'Files', icon: 'upload', ability: 'editKnowledge'},
+    ],
+  },
+  {
+    label: 'Help desk',
+    items: [
+      {to: '/inbox', label: 'Inbox', icon: 'inbox', ability: 'useInbox'},
+      {to: '/saved-replies', label: 'Saved replies', icon: 'copy', ability: 'useInbox'},
+      {to: '/assistant', label: 'Assistant', icon: 'zap', ability: 'manageHelpdesk'},
+      {to: '/test-lab', label: 'Test Lab', icon: 'flask', ability: 'manageHelpdesk'},
+      {to: '/analytics', label: 'Analytics', icon: 'trending-up', ability: 'seeHelpdeskReports'},
+      {to: '/knowledge-health', label: 'Knowledge health', icon: 'check-circle', ability: 'seeHelpdeskReports'},
     ],
   },
   {
     label: 'Manage',
     items: [
-      {to: '/jobs', label: 'Jobs', icon: 'briefcase', ability: 'manageJobs'},
       {to: '/users', label: 'Users', icon: 'users', ability: 'manageUsers'},
       {to: '/roles', label: 'Roles', icon: 'shield', ability: 'manageRoles'},
       {to: '/activity', label: 'Activity', icon: 'activity', ability: 'readAudit'},
     ],
   },
-  // Only in the Preview and `npm run dev` (never in a build): the UI kit, on screen.
-  ...(import.meta.env.DEV
-    ? [{label: 'Build', items: [{to: '/components', label: 'Components', icon: 'layers' as const}]}]
-    : []),
 ];
 
 /** The screen's title for the top bar and the tab: the deepest route's `staticData.title`. */
@@ -144,6 +210,18 @@ function useScreenTitle() {
   const matches = useMatches();
   return [...matches].reverse().find(match => match.staticData.title)?.staticData.title ?? 'Dashboard';
 }
+
+/** The deepest route's `staticData.layout`, unless the visitor isn't who that layout is for. */
+function useScreenLayout(abilities: Abilities | undefined) {
+  const matches = useMatches();
+  const data = [...matches].reverse().find(match => match.staticData.layout)?.staticData;
+  if (!data?.layout) return undefined;
+  if (data.layoutAbility && abilities && !abilities[data.layoutAbility]) return undefined;
+  return data.layout;
+}
+
+/** The nav badge's text: "3", or "9+" (the server caps the count at 10). */
+const badgeCount = (count: number) => (count > 9 ? '9+' : String(count));
 
 /**
  * After every in-app navigation (never the first load): the tab title says
@@ -156,7 +234,7 @@ function useNavigationFocus(title: string, siteName: string | undefined) {
   const resolved = useRouterState({select: s => s.resolvedLocation?.pathname});
   const first = useRef(true);
   // "<title> · <site>", as App.astro writes it on the first load.
-  const [fallbackName] = useState(() => document.title.split(' · ').slice(1).join(' · ') || 'My site');
+  const [fallbackName] = useState(() => document.title.split(' · ').slice(1).join(' · ') || FALLBACK_NAME);
   useEffect(() => {
     document.title = `${title} · ${siteName ?? fallbackName}`;
   }, [title, siteName, fallbackName]);
@@ -244,6 +322,9 @@ function Shell() {
   const [signingOut, setSigningOut] = useState(false);
   const viewer = me.data?.viewer;
   const abilities = me.data?.abilities;
+  const layout = useScreenLayout(abilities);
+  // My requests with a reply I haven't seen (the "My support" badge). Cheap: ≤ 10 ids, one index.
+  const unread = useQuery({...supportUnreadQuery, enabled: viewer?.state === 'user'});
   // Signed out meanwhile (or never signed in, in the editor Preview, where
   // the host page cannot see the session): go and sign in, then come back.
   const signedOut = viewer !== undefined && viewer.state !== 'user';
@@ -262,10 +343,10 @@ function Shell() {
   }, [open]);
   if (signedOut) return null;
 
-  const name = siteName ?? 'My site';
+  const name = siteName ?? FALLBACK_NAME;
   const logo = site.data?.site?.logo;
   return (
-    <div className="app-shell" data-nav-open={open ? '' : undefined}>
+    <div className="app-shell" data-nav-open={open ? '' : undefined} data-layout={layout}>
       <aside className="app-sidebar" aria-label="Sidebar">
         <a className="app-brand" href="/">
           <span className="app-brand-mark">{logo ? <img src={logo} alt="" /> : initials(name) || '·'}</span>
@@ -278,12 +359,21 @@ function Shell() {
             return (
               <div className="app-nav-group" key={group.label}>
                 <p className="app-nav-label">{group.label}</p>
-                {items.map(item => (
-                  <Link key={item.to} to={item.to} className="app-nav-link" activeOptions={{exact: item.exact ?? false}}>
-                    <Icon name={item.icon} size={18} />
-                    {item.label}
-                  </Link>
-                ))}
+                {items.map(item => {
+                  const count = item.badge === 'unread' ? (unread.data?.count ?? 0) : 0;
+                  return (
+                    <Link key={item.to} to={item.to} className="app-nav-link" activeOptions={{exact: item.exact ?? false}}>
+                      <Icon name={item.icon} size={18} />
+                      {item.label}
+                      {count > 0 && (
+                        <span className="app-nav-badge">
+                          {badgeCount(count)}
+                          <span className="visually-hidden"> with a new reply</span>
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
               </div>
             );
           })}
@@ -339,6 +429,15 @@ function Shell() {
                     icon: 'log-out',
                     onSelect: () => {
                       setSigningOut(true);
+                      // The public chat keeps this tab's conversation, a hand-off in progress and
+                      // the last request's number; the next person on it mustn't see them.
+                      let storage: Storage | null = null;
+                      try {
+                        storage = sessionStorage;
+                      } catch {
+                        // Storage blocked: nothing was kept.
+                      }
+                      clearHelpdeskStorage(storage);
                       void logout();
                     },
                   },
@@ -366,9 +465,15 @@ const overviewRoute = createRoute({
     const [me] = await Promise.all([queryClient.ensureQueryData(meQuery).catch(() => null), warm(queryClient.ensureQueryData(healthQuery), queryClient.ensureQueryData(twoFactorQuery), queryClient.ensureQueryData(siteQuery))]);
     const can = me?.abilities;
     await warm(
+      // Agents see the help desk tiles; everyone else, their own open requests.
+      can?.useInbox ? queryClient.ensureQueryData(helpdeskStatsQuery) : queryClient.ensureInfiniteQueryData(supportTicketsQuery),
       ...(can?.manageUsers ? [queryClient.ensureQueryData(firstUsersQuery)] : []),
-      ...(can?.manageJobs ? [queryClient.ensureQueryData(firstJobsQuery)] : []),
-      ...(can?.readAudit ? [queryClient.ensureQueryData(firstAuditQuery)] : [])
+      ...(can?.editKnowledge
+        ? [queryClient.ensureQueryData(kbCategoriesQuery), queryClient.ensureInfiniteQueryData(kbArticlesQuery(KB_DRAFTS))]
+        : []),
+      ...(can?.readAudit ? [queryClient.ensureQueryData(firstAuditQuery)] : []),
+      // The assistant tiles, this month's spend and the health issues.
+      ...(can?.seeHelpdeskReports ? [queryClient.ensureQueryData(helpdeskOverviewQuery)] : [])
     );
   },
   component: lazyRouteComponent(() => import('./screens/overview'), 'Overview'),
@@ -378,8 +483,8 @@ const accountRoute = createRoute({
   path: '/account',
   staticData: {title: 'Your account'},
   // `?tab=security`: a link can open one section of the account screen.
-  validateSearch: (search: Record<string, unknown>): {tab?: string} =>
-    typeof search.tab === 'string' ? {tab: search.tab} : {},
+  // Every key is returned (undefined when bad): the router merges the raw search over it.
+  validateSearch: (search: Record<string, unknown>): {tab?: string} => ({tab: typeof search.tab === 'string' ? search.tab : undefined}),
   loader: ({context: {queryClient}}) =>
     warm(
       queryClient.ensureQueryData(meQuery),
@@ -388,12 +493,254 @@ const accountRoute = createRoute({
     ),
   component: lazyRouteComponent(() => import('./screens/account'), 'Account'),
 });
-const jobsRoute = createRoute({
+// The knowledge base (holders of `site:kb:edit`; the routes' guards enforce it).
+export type ArticlesSearch = {new?: boolean; edit?: number};
+
+/**
+ * `new` only as true; `edit` only as a positive whole number. Anything else is dropped: EVERY key
+ * is returned, undefined when bad, because the router merges the raw search params over what a
+ * parser leaves out (a bad value would otherwise reach the screen).
+ */
+export function parseArticlesSearch(search: Record<string, unknown>): ArticlesSearch {
+  return {
+    new: search.new === true || search.new === 'true' ? true : undefined,
+    edit: positiveId(search.edit) ?? undefined,
+  };
+}
+
+/** A database id from the URL (`12` or `"12"`), or null. */
+function positiveId(value: unknown): number | null {
+  const id = typeof value === 'number' ? value : typeof value === 'string' && /^\d{1,9}$/.test(value) ? Number(value) : NaN;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+const articlesRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: '/jobs',
-  staticData: {title: 'Jobs'},
-  loader: ({context: {queryClient}}) => warm(queryClient.ensureInfiniteQueryData(manageJobsQuery)),
-  component: lazyRouteComponent(() => import('./screens/jobs'), 'Jobs'),
+  path: '/articles',
+  staticData: {title: 'Articles'},
+  // `?new=true` (the overview's "Write an article"): open the editor on a blank article.
+  // `?edit=12` (Knowledge health's "Open draft"): open that article's editor.
+  validateSearch: parseArticlesSearch,
+  loader: ({context: {queryClient}}) =>
+    warm(queryClient.ensureInfiniteQueryData(kbArticlesQuery(KB_ALL_ARTICLES)), queryClient.ensureQueryData(kbCategoriesQuery)),
+  component: lazyRouteComponent(() => import('./screens/articles'), 'Articles'),
+});
+const categoriesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/categories',
+  staticData: {title: 'Categories'},
+  loader: ({context: {queryClient}}) => warm(queryClient.ensureQueryData(kbCategoriesQuery)),
+  component: lazyRouteComponent(() => import('./screens/categories'), 'Categories'),
+});
+const snippetsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/snippets',
+  staticData: {title: 'Snippets'},
+  loader: ({context: {queryClient}}) => warm(queryClient.ensureInfiniteQueryData(kbSnippetsQuery(''))),
+  component: lazyRouteComponent(() => import('./screens/snippets'), 'Snippets'),
+});
+const importRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/import',
+  staticData: {title: 'Import'},
+  loader: ({context: {queryClient}}) => warm(queryClient.ensureQueryData(kbCategoriesQuery)),
+  component: lazyRouteComponent(() => import('./screens/import'), 'Import'),
+});
+// Knowledge files: upload a PDF, Word, text or Markdown file, read into draft articles.
+const filesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/files',
+  staticData: {title: 'Knowledge files'},
+  loader: async ({context: {queryClient}}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    // Not allowed: the screen shows the API's refusal; nothing to fetch.
+    if (!me?.abilities.editKnowledge) return;
+    await warm(
+      queryClient.ensureInfiniteQueryData(kbFilesQuery),
+      queryClient.ensureQueryData(kbFilesUsageQuery),
+      queryClient.ensureQueryData(kbCategoriesQuery)
+    );
+  },
+  component: lazyRouteComponent(() => import('./screens/files'), 'Files'),
+});
+// The help desk (holders of `site:helpdesk:settings`; the routes' guards enforce it).
+const assistantRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/assistant',
+  staticData: {title: 'Assistant'},
+  loader: ({context: {queryClient}}) => warm(queryClient.ensureQueryData(helpdeskSettingsQuery)),
+  component: lazyRouteComponent(() => import('./screens/assistant'), 'Assistant'),
+});
+// Help desk analytics (holders of `site:helpdesk:reports`; the routes' guards enforce it).
+// Three tabs, each view in the URL (`/analytics?tab=tickets&weeks=13`,
+// `/analytics?filter=no_source`); absent = the defaults (the Assistant tab, the last 4 weeks,
+// every question, 4 weeks of tickets, this week's rankings). The loader warms the active tab only.
+export type AnalyticsTab = 'assistant' | 'tickets' | 'knowledge';
+export type AnalyticsSearch = {
+  tab?: Exclude<AnalyticsTab, 'assistant'>;
+  range?: ReportRange;
+  filter?: QuestionFilter;
+  weeks?: 13;
+  week?: 'previous';
+};
+export const ANALYTICS_DEFAULTS = {tab: 'assistant', range: '4w', filter: 'all', weeks: 4, week: 'current'} as const;
+
+/**
+ * Anything invalid or default is dropped, so the plain address is the default view. Every key is
+ * returned (undefined when dropped): the router merges the raw search over missing keys.
+ */
+export function parseAnalyticsSearch(search: Record<string, unknown>): AnalyticsSearch {
+  return {
+    tab: search.tab === 'tickets' || search.tab === 'knowledge' ? search.tab : undefined,
+    range: isReportRange(search.range) && search.range !== ANALYTICS_DEFAULTS.range ? search.range : undefined,
+    filter: isQuestionFilter(search.filter) && search.filter !== ANALYTICS_DEFAULTS.filter ? search.filter : undefined,
+    weeks: search.weeks === 13 || search.weeks === '13' ? 13 : undefined,
+    week: search.week === 'previous' ? 'previous' : undefined,
+  };
+}
+
+const analyticsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/analytics',
+  staticData: {title: 'Analytics'},
+  validateSearch: parseAnalyticsSearch,
+  loaderDeps: ({search}) => ({
+    tab: search.tab ?? ANALYTICS_DEFAULTS.tab,
+    range: search.range ?? ANALYTICS_DEFAULTS.range,
+    filter: search.filter ?? ANALYTICS_DEFAULTS.filter,
+    weeks: search.weeks ?? ANALYTICS_DEFAULTS.weeks,
+    week: search.week ?? ANALYTICS_DEFAULTS.week,
+  }),
+  loader: async ({context: {queryClient}, deps}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    // Not allowed: the screen shows the API's refusal; nothing to fetch.
+    if (!me?.abilities.seeHelpdeskReports) return;
+    if (deps.tab === 'tickets') return warm(queryClient.ensureQueryData(helpdeskWeeksQuery(deps.weeks)));
+    if (deps.tab === 'knowledge') return warm(queryClient.ensureQueryData(helpdeskTopQuery(deps.week)));
+    await warm(
+      queryClient.ensureQueryData(helpdeskReportQuery(deps.range)),
+      queryClient.ensureInfiniteQueryData(helpdeskQuestionsQuery(deps.filter))
+    );
+  },
+  component: lazyRouteComponent(() => import('./screens/analytics'), 'Analytics'),
+});
+// Knowledge health (holders of `site:helpdesk:reports`; the routes' guards enforce it).
+// The tab, the type filter and the open issue are in the URL
+// (`/knowledge-health?state=dismissed&type=gap&issue=12`); absent = open issues of every type.
+export type KnowledgeHealthSearch = {state?: Exclude<HealthState, 'open'>; type?: HealthType; issue?: number};
+
+/**
+ * Anything invalid or default is dropped, so the plain address is the default view. Every key is
+ * returned (undefined when dropped): the router merges the raw search over missing keys, so
+ * `?state=bogus` would otherwise reach the screen.
+ */
+export function parseKnowledgeHealthSearch(search: Record<string, unknown>): KnowledgeHealthSearch {
+  return {
+    state:
+      HEALTH_STATES.includes(search.state as HealthState) && search.state !== 'open'
+        ? (search.state as Exclude<HealthState, 'open'>)
+        : undefined,
+    type: HEALTH_TYPES.includes(search.type as HealthType) ? (search.type as HealthType) : undefined,
+    issue: positiveId(search.issue) ?? undefined,
+  };
+}
+
+const knowledgeHealthRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/knowledge-health',
+  staticData: {title: 'Knowledge health'},
+  validateSearch: parseKnowledgeHealthSearch,
+  loaderDeps: ({search}) => ({state: search.state ?? ('open' as const), type: search.type ?? ('all' as const), issue: search.issue}),
+  loader: async ({context: {queryClient}, deps}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    // Not allowed: the screen shows the API's refusal; nothing to fetch.
+    if (!me?.abilities.seeHelpdeskReports) return;
+    // The picked issue loads in the background: opening one never waits on the router.
+    if (deps.issue) void queryClient.prefetchQuery(healthIssueQuery(deps.issue));
+    await warm(queryClient.ensureInfiniteQueryData(healthIssuesQuery(deps.state, deps.type)));
+  },
+  component: lazyRouteComponent(() => import('./screens/knowledge-health'), 'KnowledgeHealth'),
+});
+// Test Lab (holders of `site:helpdesk:settings`; the routes' guards enforce it).
+const testLabRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/test-lab',
+  staticData: {title: 'Test Lab'},
+  loader: async ({context: {queryClient}}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    if (!me?.abilities.manageHelpdesk) return;
+    await warm(
+      queryClient.ensureInfiniteQueryData(testCasesQuery),
+      queryClient.ensureQueryData(testRunQuery),
+      queryClient.ensureQueryData(helpdeskSettingsQuery)
+    );
+  },
+  component: lazyRouteComponent(() => import('./screens/test-lab'), 'TestLab'),
+});
+// The help desk inbox (holders of `site:helpdesk:inbox`; the routes' guards enforce it).
+// Its state is in the URL, so a shared link opens exactly it: `/inbox?view=mine&ticket=1042`.
+export type InboxSearch = {view?: Queue; priority?: TicketPriority; ticket?: number};
+
+/**
+ * Anything invalid is dropped (unknown view → absent = "Waiting on us"). Every key is returned
+ * (undefined when dropped): the router merges the raw search over missing keys.
+ */
+export function parseInboxSearch(search: Record<string, unknown>): InboxSearch {
+  return {
+    view: QUEUES.includes(search.view as Queue) ? (search.view as Queue) : undefined,
+    priority: TICKET_PRIORITIES.includes(search.priority as TicketPriority) ? (search.priority as TicketPriority) : undefined,
+    ticket: ticketNumberOf(search.ticket) ?? undefined,
+  };
+}
+
+const inboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/inbox',
+  staticData: {title: 'Inbox', layout: 'full', layoutAbility: 'useInbox'},
+  validateSearch: parseInboxSearch,
+  loaderDeps: ({search}) => ({view: search.view, priority: search.priority, ticket: search.ticket}),
+  loader: async ({context: {queryClient}, deps}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    // Not an agent: the screen says so; nothing to fetch (the API would answer 403).
+    if (!me?.abilities.useInbox) return;
+    // The picked ticket loads in the background: picking one never waits on the router.
+    if (deps.ticket) void queryClient.prefetchQuery(inboxTicketQuery(deps.ticket));
+    await warm(
+      queryClient.ensureInfiniteQueryData(inboxTicketsQuery({view: deps.view, priority: deps.priority})),
+      queryClient.ensureQueryData(inboxAgentsQuery)
+    );
+  },
+  component: lazyRouteComponent(() => import('./screens/inbox'), 'Inbox'),
+});
+// The agents' saved replies (`site:helpdesk:inbox`): read and written by agents.
+const savedRepliesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/saved-replies',
+  staticData: {title: 'Saved replies'},
+  loader: async ({context: {queryClient}}) => {
+    const me = await queryClient.ensureQueryData(meQuery).catch(() => null);
+    if (me?.abilities.useInbox) await warm(queryClient.ensureInfiniteQueryData(savedRepliesQuery('')));
+  },
+  component: lazyRouteComponent(() => import('./screens/canned'), 'CannedReplies'),
+});
+// My support: every signed-in person's OWN requests (the server scopes every read to them).
+const supportRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/support',
+  staticData: {title: 'My support'},
+  loader: ({context: {queryClient}}) => warm(queryClient.ensureInfiniteQueryData(supportTicketsQuery)),
+  component: lazyRouteComponent(() => import('./screens/support'), 'Support'),
+});
+const supportTicketRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/support/$ticketId',
+  staticData: {title: 'Your request'},
+  loader: ({context: {queryClient}, params}) => {
+    // A malformed number fetches nothing: the screen shows "We couldn't find this request".
+    const number = ticketNumberOf(params.ticketId);
+    return number === null ? undefined : warm(queryClient.ensureQueryData(supportTicketQuery(number)));
+  },
+  component: lazyRouteComponent(() => import('./screens/support'), 'SupportTicket'),
 });
 const usersRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -434,7 +781,19 @@ const devRoutes = import.meta.env.DEV
 export const routeTree = rootRoute.addChildren([
   overviewRoute,
   accountRoute,
-  jobsRoute,
+  articlesRoute,
+  categoriesRoute,
+  snippetsRoute,
+  importRoute,
+  filesRoute,
+  assistantRoute,
+  testLabRoute,
+  analyticsRoute,
+  knowledgeHealthRoute,
+  inboxRoute,
+  savedRepliesRoute,
+  supportRoute,
+  supportTicketRoute,
   usersRoute,
   rolesRoute,
   activityRoute,
