@@ -15,6 +15,7 @@ import type {
 } from '../../src/lib/kb-types';
 import {setCacheModeForTests} from '../../src/platform/cache';
 import {ensurePermissions} from '../../src/platform/permission-sync';
+import {retrieve} from '../../src/server/ai/retrieve';
 import {app} from '../../src/server/app';
 import {CATALOGUE, PERMISSIONS} from '../../src/server/permissions';
 import {deleteOldRateWindows, takeRateWindow} from '../../src/server/rate-window';
@@ -480,6 +481,44 @@ describe.skipIf(!DATABASE_URL)('knowledge base (integration, real Postgres)', ()
     // Unpublished: gone from search.
     await patchArticle(pub.id, {status: 'archived'});
     expect(((await guest.get('/site-api/kb/search?q=portafilter')).json as unknown as KbSearchResult).hits).toEqual([]);
+  });
+
+  it('search reads the summary too, and when no article has every word, any of them (stemmed)', async () => {
+    const orders = await category('Orders');
+    const hits = async (q: string) =>
+      ((await guest.get(`/site-api/kb/search?q=${encodeURIComponent(q)}`)).json as unknown as KbSearchResult).hits;
+    const damaged = await article({
+      title: 'Damaged or missing items',
+      categoryId: orders.id,
+      excerpt: 'A bag arrived split, a grinder is broken or something is missing from the box?',
+      body: 'We pack every box carefully. If an item arrives damaged, we replace it at no cost.',
+      status: 'published',
+    });
+    const care = await article({title: 'Grinder care', categoryId: orders.id, body: 'Clean the grinder burrs every two weeks.', status: 'published'});
+    await article({title: 'Secret plans', categoryId: orders.id, excerpt: 'A bag arrived split in the draft.', body: 'Not out yet.'});
+
+    // Every word, but only in the summary: found, with the summary as the snippet. Never a draft.
+    const split = await hits('bag split');
+    expect(split.map(h => h.slug)).toEqual([damaged.slug]);
+    expect(split[0]!.snippet).toMatch(/bag arrived split/);
+    // One word in the title (the first chunk's heading), the other in the summary.
+    expect((await hits('damaged split')).map(h => h.slug)).toEqual([damaged.slug]);
+
+    // No article has both words: any of them, stemmed ("grinders" → grinder, "splitting" → split),
+    // the article with more of them first; stop words ("how", "my") match nothing on their own.
+    const loose = await hits('how my grinders splitting');
+    expect(loose.map(h => h.slug).sort()).toEqual([damaged.slug, care.slug].sort());
+    expect(loose.find(h => h.slug === damaged.slug)!.snippet).toMatch(/split/);
+    expect(await hits('how is my the')).toEqual([]);
+
+    // A new summary is searched at once (the trigger), the old words are gone.
+    expect((await patchArticle(damaged.id, {excerpt: 'Parcels that came torn open.'})).status).toBe(200);
+    expect((await hits('torn parcels')).map(h => h.slug)).toEqual([damaged.slug]);
+    expect(await hits('bag split')).toEqual([]);
+
+    // The assistant's sources (and the help-center links shown while it is off) read the summary too.
+    const sources = (await retrieve(db, 'torn parcel')).sources;
+    expect(sources.map(s => s.url)).toContain(`/help/articles/${damaged.slug}/`);
   });
 
   it('rate windows: a limit per minute, then 429 on search', async () => {

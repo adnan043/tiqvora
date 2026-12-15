@@ -33,6 +33,13 @@ Use nothing else. Every colour token has a dark value (`:root[data-theme='dark']
 | On-colour | `--on-danger` (text on a solid danger fill), `--scrim` / `--on-scrim` (veil over a cover image and its text) | |
 | Depth | `--shadow-sm`, `--shadow-md`, `--shadow-lg`, `--overlay` | cards / menus / dialogs; `--overlay` behind drawers and modals |
 
+The values come from the Article design mockup (`Article design/Article.dc.html`), light and dark;
+its `--on-accent`, `--success-bg`… are our `--accent-ink`, `--success-soft`…. Two light values are
+one step darker than the mockup so they pass AA: `--subtle` `#6a716d` (4.5:1 on `--surface`, the
+dashboard's page) and `--success` `#1e794c` (4.5:1 on `--success-soft`, the badge). The Home mockup
+differs slightly (light `--line` `#e7e5de`, `--hover` `#f2f0ea`, a darker dark set); the shared
+tokens follow the Article one.
+
 ### Control heights
 `--control-sm: 32px`, `--control: 40px`, `--control-lg: 48px`.
 EVERY button, input, select, search box, segmented control, tab, nav item, menu item and
@@ -112,7 +119,7 @@ custom properties, so write the numbers: `@media (max-width: 640px)`, `(max-widt
 - Dashboard: `PageHeader` → first card `--space-6`; table cells `--space-3` × `--space-4`.
 - Public sections: `--space-16` apart on desktop, `--space-10` on phones.
 - Chat: bubble padding `--space-3` × `--space-4`; between messages `--space-3`; between turns
-  of different senders `--space-5`.
+  of different senders `--space-5` (the public site's widget: `--space-4-5`, 18px, between messages, `site.css`).
 
 ## Components
 Import from `'../ui'`. Usage examples live in `src/portal/screens/components.tsx`.
@@ -180,11 +187,19 @@ Anything else raw is a bug.
   1 phone), then popular articles as a plain list with chevrons. No hero image, no gradients.
 - **Article page with the assistant:** left category nav (desktop only), reading column at
   `--container-narrow`, breadcrumb above the title, "Ask the assistant" in the header opens
-  the chat as a right side sheet on desktop, full screen on phones.
-- **AI answer:** the answer as plain text (no bubble for the AI, a soft bubble for the
-  customer), then `CitationList`, then thumbs up / down and "Talk to a person", the line
-  "Answers come from our help center and can be wrong", and up to 3 follow-up chips
-  (`--radius-pill`).
+  the chat: above 1024px a 384px card (`--radius-lg`, at most the window height less 180px)
+  just above the launcher; at 1024px and below full screen, with its own close.
+- **Chat launcher:** a 56px solid `--accent` circle, bottom-right, with the chat mark. It stays
+  while the chat is open on wide screens and shows an X then (a click toggles the chat;
+  `aria-expanded` follows, its name becomes "Close chat"). Full screen it hides, so it never
+  covers the composer.
+- **AI answer:** the answer as plain text, one paragraph per blank-line block (no bubble for the AI, a soft bubble for the
+  customer), then `CitationList`, then thumbs up / down and "Talk to a person", and up to 3
+  follow-up chips (`--radius-pill`, `--control-sm` tall, `--control` on a phone). The line "Answers come from our help center and can be
+  wrong" is not under each answer: it is one centred line under the composer.
+- **Talk to a person (widget):** a box at the end of the conversation (sign in, then confirm):
+  "Back to chat" on top, the title and one muted line, the note ("Add a note (optional)", or
+  required when they asked nothing), then one full-width Send.
 - **Agent inbox:** three panes on desktop (list 320px · thread · details 300px), two on
   tablet (details in a `Drawer`), one at a time on phones with a back button. Reply / Note
   toggle on the `Composer`; notes on `--warning-soft`; status changes as `TimelineEvent`s.
@@ -198,6 +213,27 @@ Anything else raw is a bug.
 - Visible focus ring (`--accent`) on everything focusable; dialogs trap and return focus;
   Esc closes; `Tabs`, `SegmentedControl` and `Menu` move with arrow keys.
 - Motion 150–200ms ease for hover, open and close only; respect `prefers-reduced-motion`.
+
+## The public site's layer (`src/styles/site.css`)
+The website, help center, blog and sign-in pages (everything on `layouts/Base.astro`) load
+`site.css` after `global.css`; the dashboard never does, so its kit keeps the look above. Every
+rule there is under `body.site`. It adds:
+
+- **Fonts**: Inter for text and Bricolage Grotesque (`--font-brand`) for the logo, heroes and
+  section titles (`.display`, `.h-section`), served from `public/fonts/` (the CSP allows
+  `font-src 'self'` only).
+- **Tokens** in its own `:root` blocks: in-between spacing steps (`--space-1-5` … `--space-32`),
+  display sizes (`--text-hero`, `--text-section`, `--text-cta`…), rounder radii
+  (`--radius-md` 10 … `--radius-band` 32), the soft colours (`--tint`, `--glass`, `--halo`,
+  `--mint`, `--lime`, `--peach`, `--g1…3`, `--deep`) with dark values, and `--header-h`.
+- **Pieces**: the floating glass header with the theme button (`site:theme`, the same key as
+  the dashboard's menu) and phone menu; the footer with the huge faded name; `.page-top` +
+  `.crumbs` (a page's top band on `.glow`); `.kick`, `.tag`, `.tile`, `.chip`; `.row-link`
+  (article rows); `.help-box`; `.empty-box`; `.post-tile` (blog cards, `components/PostTile.astro`);
+  `.deep.cta` (the green call to action); the prose (numbered steps, dots, callout quotes,
+  framed tables and code with a Copy button); and the chat widget's look.
+- Buttons with `data-hd-open="ask" | "person"` open the chat widget; they show only once the
+  widget is on the page (`.hd-root.hd-ready`), with a `data-hd-fallback` link beside them until then.
 
 ## Checking a change
 `npm test` enforces the tokens: `tests/design-tokens.test.ts` fails on any raw spacing, font size,

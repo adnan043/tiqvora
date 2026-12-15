@@ -1,0 +1,54 @@
+---
+/**
+ * One blog post as a card (home, the blog, "Keep reading"): its cover, or a soft
+ * gradient with a glyph when it has none (three looks, picked by `index`); its
+ * first tag, date, title and summary. Styles: `.post-tile` in site.css.
+ */
+import type {CollectionEntry} from 'astro:content';
+
+import {formatDate, postHref} from '../lib/posts';
+import {Icon, type IconName} from '../portal/ui/icon';
+import Cover from './Cover.astro';
+
+interface Props {
+  post: CollectionEntry<'blog'>;
+  /** Its place in the list: picks the look of a post without a cover. */
+  index?: number;
+  /** The one card above the fold on its page (the blog's first): its cover loads first. */
+  eager?: boolean;
+}
+
+const LOOKS: {cover: string; tag: string; icon: IconName}[] = [
+  {cover: 'cover-g', tag: '', icon: 'file'},
+  {cover: 'cover-a', tag: 'tag-a', icon: 'pencil'},
+  {cover: 'cover-b', tag: 'tag-b', icon: 'users'},
+];
+
+const {post, index = 0, eager = false} = Astro.props;
+const look = LOOKS[index % LOOKS.length];
+const tag = post.data.tags?.[0];
+---
+
+<a class="post-tile" href={postHref(post)} data-astro-prefetch>
+  {
+    post.data.cover ? (
+      <span class="post-tile-cover">
+        <Cover src={post.data.cover} alt={post.data.coverAlt} width={640} height={400} sizes="(min-width: 1100px) 360px, (min-width: 900px) 30vw, 100vw" eager={eager} />
+      </span>
+    ) : (
+      <span class:list={['post-tile-cover', look.cover]} aria-hidden="true">
+        <span class="post-tile-glyph">
+          <Icon name={look.icon} size={32} />
+        </span>
+      </span>
+    )
+  }
+  <span class="post-tile-body">
+    <span class="post-tile-meta">
+      {tag && <span class:list={['tag', look.tag]}>{tag}</span>}
+      {formatDate(post.data.publishedAt)}
+    </span>
+    <h3>{post.data.title}</h3>
+    <p>{post.data.description}</p>
+  </span>
+</a>

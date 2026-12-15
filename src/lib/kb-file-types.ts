@@ -199,6 +199,15 @@ export interface KbFileDetail extends KbFileRow {
 
 export type KbStorageState = 'ok' | 'needs_pack' | 'off' | 'unavailable' | 'unreachable';
 
+/**
+ * Whether the Files screen offers an upload in this storage state. `needs_pack`, `off` and
+ * `unavailable` (no storage on this account, or no Site Key on this machine) are answered by the
+ * upload route with a refusal every time, so the button is disabled and the screen says why.
+ * `unreachable` (the usage check failed) and a usage not loaded yet may still work: try.
+ */
+export const storageAllowsUpload = (storage: KbStorageState | undefined): boolean =>
+  storage !== 'needs_pack' && storage !== 'off' && storage !== 'unavailable';
+
 export interface KbFilesUsage {
   storage: KbStorageState;
   usedBytes: number | null;

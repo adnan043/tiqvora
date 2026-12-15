@@ -21,7 +21,7 @@
   --card: #ffffff;
   --ink: #0e0f0f;
   --muted: #545b57;
-  --subtle: #6b726e;
+  --subtle: #6a716d;
   --line: #e3e1da;
   --line-strong: #cfccc3;
   --hover: #f0eee8;
@@ -32,7 +32,7 @@
   --accent-soft: #d6ebdd;
   --accent-text: #0b5640;
 
-  --success: #1f7a4d;
+  --success: #1e794c;
   --success-soft: #dcf0e3;
   --warning: #8a5a00;
   --warning-soft: #fbeccc;
@@ -127,32 +127,32 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --bg: #0d1110;
-  --surface: #111614;
-  --card: #171d1b;
-  --ink: #eceeed;
-  --muted: #a3ada8;
-  --subtle: #8b9590;
-  --line: #27302d;
-  --line-strong: #3a4541;
-  --hover: #1e2623;
+  --bg: #0f1110;
+  --surface: #161917;
+  --card: #1a1d1b;
+  --ink: #eceeec;
+  --muted: #aab1ad;
+  --subtle: #959d98;
+  --line: #2a2e2c;
+  --line-strong: #3b403d;
+  --hover: #222624;
 
-  --accent: #4cc08f;
-  --accent-hover: #6bd0a5;
-  --accent-ink: #04140d;
+  --accent: #3fae85;
+  --accent-hover: #5cc39b;
+  --accent-ink: #06150f;
   --accent-soft: #163a2c;
-  --accent-text: #7fd1ae;
+  --accent-text: #7fd3ae;
 
-  --success: #5ccf92;
-  --success-soft: #15342a;
-  --warning: #f0b955;
-  --warning-soft: #3a2c12;
-  --danger: #ff8a80;
+  --success: #5cc28b;
+  --success-soft: #173726;
+  --warning: #e0b35c;
+  --warning-soft: #3a2c10;
+  --danger: #f08a7e;
   --danger-hover: #ffaaa3;
-  --danger-soft: #3d1a18;
+  --danger-soft: #3d1a16;
   --on-danger: #1f0b09;
-  --info: #7db4f2;
-  --info-soft: #172b44;
+  --info: #7fb0ea;
+  --info-soft: #15283f;
 
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-md: 0 4px 10px -2px rgb(0 0 0 / 0.45);
@@ -164,32 +164,32 @@
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --bg: #0d1110;
-    --surface: #111614;
-    --card: #171d1b;
-    --ink: #eceeed;
-    --muted: #a3ada8;
-    --subtle: #8b9590;
-    --line: #27302d;
-    --line-strong: #3a4541;
-    --hover: #1e2623;
+    --bg: #0f1110;
+    --surface: #161917;
+    --card: #1a1d1b;
+    --ink: #eceeec;
+    --muted: #aab1ad;
+    --subtle: #959d98;
+    --line: #2a2e2c;
+    --line-strong: #3b403d;
+    --hover: #222624;
 
-    --accent: #4cc08f;
-    --accent-hover: #6bd0a5;
-    --accent-ink: #04140d;
+    --accent: #3fae85;
+    --accent-hover: #5cc39b;
+    --accent-ink: #06150f;
     --accent-soft: #163a2c;
-    --accent-text: #7fd1ae;
+    --accent-text: #7fd3ae;
 
-    --success: #5ccf92;
-    --success-soft: #15342a;
-    --warning: #f0b955;
-    --warning-soft: #3a2c12;
-    --danger: #ff8a80;
+    --success: #5cc28b;
+    --success-soft: #173726;
+    --warning: #e0b35c;
+    --warning-soft: #3a2c10;
+    --danger: #f08a7e;
     --danger-hover: #ffaaa3;
-    --danger-soft: #3d1a18;
+    --danger-soft: #3d1a16;
     --on-danger: #1f0b09;
-    --info: #7db4f2;
-    --info-soft: #172b44;
+    --info: #7fb0ea;
+    --info-soft: #15283f;
 
     --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
     --shadow-md: 0 4px 10px -2px rgb(0 0 0 / 0.45);
@@ -1990,8 +1990,9 @@ hr {
 
 /* ---------------------------------------------------------- chat widget -- */
 /* The help-desk chat on public pages (src/lib/helpdesk-widget.ts, mounted by
-   layouts/Base.astro). A launcher bottom-right; the panel is a 400px right side
-   sheet above 1024px and full screen (modal) at 1024px and below. AI answers are
+   layouts/Base.astro). A round launcher bottom-right that stays while the panel is
+   open (an X then) above 1024px, with the panel a 384px card just above it; at 1024px
+   and below the panel is full screen (modal) and its own close replaces the launcher. AI answers are
    plain text, the customer's messages a soft bubble (docs/design-system.md "AI
    answer"); spacing matches the dashboard's .chat-thread. */
 
@@ -2011,9 +2012,6 @@ hr {
   z-index: 60;
 }
 
-.hd-root.hd-open {
-  inset: 0 0 0 auto;
-}
 
 /* The full-screen panel is modal: the page behind does not scroll. */
 html.hd-lock,
@@ -2022,13 +2020,33 @@ html.hd-lock body {
 }
 
 .hd-launcher.button {
-  min-height: var(--control);
+  width: 56px;
+  height: 56px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-pill);
   box-shadow: var(--shadow-lg);
 }
 
-.hd-launcher[hidden] {
+.hd-launcher .hd-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.hd-root.hd-open .hd-launcher-chat,
+.hd-root:not(.hd-open) .hd-launcher-close {
   display: none;
+}
+
+/* Its words stay the button's name for screen readers; the icon says it on screen. */
+.hd-launcher-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .hd-icon {
@@ -2045,13 +2063,8 @@ html.hd-lock body {
 .hd-panel {
   display: flex;
   flex-direction: column;
-  width: min(400px, 100vw);
-  height: 100vh;
-  height: 100dvh;
   background: var(--card);
   color: var(--ink);
-  border-left: 1px solid var(--line);
-  border-radius: var(--radius) 0 0 var(--radius);
   box-shadow: var(--shadow-lg);
   font-size: var(--text-md);
   line-height: var(--leading-md);
@@ -2085,7 +2098,25 @@ html.hd-lock body {
   padding: 0;
 }
 
-/* Between messages --space-3; between turns of different senders --space-5. */
+/* The name, and one quiet line under it ("Answers from our help center"). */
+.hd-head-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.hd-subtitle {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+/* Between messages --space-3; between turns of different senders --space-5 (site.css: 18px). */
 .hd-log {
   flex: 1;
   overflow-y: auto;
@@ -2134,10 +2165,55 @@ html.hd-lock body {
   overflow-wrap: anywhere;
 }
 
-/* The AI: plain text, no bubble. */
+/* The AI: plain text, no bubble, beside the assistant's round mark (the hand-off box has none). */
 .hd-answer {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.hd-msg-ai:not(.hd-person) {
+  position: relative;
+  padding-left: var(--space-10);
+}
+
+.hd-msg-ai:not(.hd-person)::before,
+.hd-msg-ai:not(.hd-person)::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.hd-msg-ai:not(.hd-person)::before {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.hd-msg-ai:not(.hd-person)::after {
+  background: var(--accent-ink);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z'/%3E%3C/svg%3E") center / 13px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z'/%3E%3C/svg%3E") center / 13px no-repeat;
+}
+
+/* The greeting reads quieter than an answer. */
+.hd-intro .hd-answer {
+  color: var(--muted);
+}
+
+/* "Searching the help center…": the dots and the words, on the mark's line. */
+.hd-typing {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+
+.hd-typing-text {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
 
 .hd-sources {
@@ -2156,31 +2232,106 @@ html.hd-lock body {
   padding-left: var(--space-5);
 }
 
-/* Each link is a full control-height tap target. */
+/* Each link is a full control-height tap target, with a document mark. */
 .hd-sources a {
   display: inline-flex;
   align-items: center;
+  gap: var(--space-2);
   min-height: var(--control);
   color: var(--accent-text);
   overflow-wrap: anywhere;
 }
 
-.hd-note,
+.hd-sources a::before {
+  content: '';
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: var(--accent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z'/%3E%3Cpath d='M14 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 .hd-muted {
   color: var(--muted);
   font-size: var(--text-sm);
   line-height: var(--leading-sm);
 }
 
+/* Under an answer: "Was this helpful?" with two thumbs on the left, "Talk to a person" on the right. */
+.hd-answer-actions {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.hd-answer-actions .hd-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .hd-helpful {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-0-5);
 }
 
-.hd-helpful .hd-tap {
-  min-height: var(--control);
+.hd-helpful-label {
+  margin-right: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+.hd-vote {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    color 0.16s ease;
+}
+
+.hd-vote:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.hd-vote:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.hd-vote:disabled {
+  cursor: not-allowed;
+}
+
+.hd-vote:disabled:not([aria-busy]) {
+  opacity: 0.45;
+}
+
+/* "Thanks for letting us know." takes focus once the vote is saved: the kit's ring, not the browser's. */
+.hd-helpful .hd-muted:focus {
+  outline: none;
+}
+
+.hd-helpful .hd-muted:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
 }
 
 .hd-chips {
@@ -2262,17 +2413,61 @@ html.hd-lock body {
   border-top: 1px solid var(--line);
 }
 
-.hd-label {
-  color: var(--muted);
-  font-size: var(--text-sm);
-  line-height: var(--leading-sm);
-  font-weight: var(--weight-medium);
-}
-
+/* The question and Send share one framed box; the frame takes the focus ring. */
 .hd-row {
   display: flex;
   align-items: flex-end;
   gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--card);
+  transition:
+    border-color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.hd-row:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--halo, var(--accent-soft));
+}
+
+.hd-row:has(.hd-input[aria-invalid='true']) {
+  border-color: var(--danger);
+}
+
+.hd-composer .hd-row .hd-input,
+.hd-composer .hd-row .hd-input[aria-invalid='true'] {
+  padding: var(--space-2) 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.hd-composer .hd-row .hd-input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.hd-composer .hd-send.button {
+  flex: none;
+  width: var(--control);
+  min-height: var(--control);
+  padding: 0;
+}
+
+.hd-send .hd-icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* "Answers come from our help center and can be wrong." under the box. */
+.hd-foot {
+  margin: 0;
+  color: var(--subtle);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-align: center;
 }
 
 /* Exactly --control tall when empty (24px line + 2 × 8px): the outline is an inset
@@ -2321,18 +2516,60 @@ html.hd-lock body {
   line-height: var(--leading-sm);
 }
 
-/* "Talk to a person": sign in, confirm (an optional note), sent. The title, the note's
+/* "Talk to a person": sign in, confirm (an optional note), sent. "Back to chat" on top,
+   the title and a muted line, then the note and a full-width Send. The title, the note's
    form and the buttons fill the box (the message column is otherwise as wide as its text). */
+.hd-person {
+  gap: var(--space-4);
+}
+
+.hd-back.button {
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--muted);
+}
+
+.hd-back .hd-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .hd-person-title {
   align-self: stretch;
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
   font-weight: var(--weight-semibold);
   border-radius: var(--radius-sm);
+}
+
+.hd-person-title + .hd-person-lede,
+.hd-person-title + .hd-error {
+  margin-top: calc(-1 * var(--space-3));
+}
+
+.hd-person-lede {
+  color: var(--muted);
 }
 
 .hd-person > form,
 .hd-person-actions {
   align-self: stretch;
   width: 100%;
+}
+
+.hd-person > form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.hd-optional {
+  color: var(--subtle);
+  font-weight: var(--weight-regular);
+}
+
+.hd-person-send.button {
+  width: 100%;
+  min-height: var(--control-lg);
 }
 
 .hd-person p:focus {
@@ -2345,7 +2582,7 @@ html.hd-lock body {
 }
 
 .hd-person .field {
-  margin: var(--space-3) 0;
+  margin: 0;
 }
 
 .hd-person .field textarea {
@@ -2354,29 +2591,56 @@ html.hd-lock body {
 
 .hd-person-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-/* Full screen at tablet width and below (a side sheet would cover most of the page). */
+/* Above 1024px: a card just above the launcher (the root is the launcher's box). */
+@media (min-width: 1025px) {
+  .hd-panel {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + var(--space-2));
+    width: 384px;
+    height: 656px;
+    max-height: calc(100vh - 180px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+}
+
+/* Full screen at tablet width and below (a card would cover most of the page); the
+   panel's own close stands in for the launcher, which would sit on the composer. */
 @media (max-width: 1024px) {
+  .hd-root.hd-open {
+    inset: 0 0 0 auto;
+  }
+
+  .hd-root.hd-open .hd-launcher {
+    display: none;
+  }
+
   .hd-panel {
     width: 100vw;
-    border-left: 0;
-    border-radius: 0;
+    height: 100vh;
+    height: 100dvh;
   }
 }
 
 @media (max-width: 640px) {
-  .hd-launcher.button,
   .hd-send.button,
   .hd-head-person.button {
     min-height: var(--control-lg);
   }
 
   .hd-person-actions .button {
-    flex: 1 1 100%;
     min-height: var(--control-lg);
+  }
+
+  /* Tap targets stay at least --control tall on a phone. */
+  .hd-panel .button.button-sm {
+    min-height: var(--control);
   }
 
   .hd-head {
@@ -2389,6 +2653,18 @@ html.hd-lock body {
 
   .hd-composer {
     padding: var(--space-3) var(--space-4);
+  }
+
+  .hd-vote {
+    width: var(--control);
+    height: var(--control);
+  }
+
+  /* In the frame: one --control-tall line (17px stops iOS zooming), Send beside it. */
+  .hd-composer .hd-row .hd-input {
+    min-height: var(--control);
+    max-height: calc(var(--leading-md) * 6 + var(--space-2) * 2);
+    padding: var(--space-2) 0;
   }
 
   /* 17px stops iOS zooming into the field; 12px padding makes it --control-lg, like Send. */

@@ -7,16 +7,18 @@
   min-width: 0;
 }
 
-/* Two columns (above 1024px): the conversation scrolls inside its card, sized so the page head,
-   the newest messages and the reply box fit one screen (1440 × 900) with no page scroll to reach
-   it. Narrower, the thread flows in the page: never a scroll area inside the page's scroll. */
+/* Two columns (above 1024px): the conversation grows with its messages up to about one screen
+   (the viewport less the top bar, the page head and the card's title), then scrolls inside its
+   card, so a short conversation always shows whole and a long one never pushes the reply box
+   more than a screen away. Narrower, the thread flows in the page: never a scroll area inside
+   the page's scroll. */
 .screen-support-thread {
   padding: var(--space-4) var(--space-5);
 }
 
 @media (min-width: 1025px) {
   .screen-support-thread {
-    max-height: max(16rem, calc(100dvh - 32rem));
+    max-height: max(20rem, calc(100dvh - 16rem));
     overflow-y: auto;
     overscroll-behavior: contain;
   }

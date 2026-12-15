@@ -9,7 +9,8 @@ import {inRequestScope} from '../../src/platform/request-scope';
 import {setAiProviderForTests} from '../../src/server/ai/provider';
 import {app} from '../../src/server/app';
 import {background} from '../../src/server/background';
-import {assumedCounter, confirmedCounter, confirmResolution, weekKey} from '../../src/server/helpdesk/state';
+import {assumedCounter, confirmedCounter, confirmResolution, createdCounter, weekKey} from '../../src/server/helpdesk/state';
+import {runWeeklyStats} from '../../src/server/helpdesk/weekly';
 import {env} from './support/cloudflare-workers';
 import {
   agentSay,
@@ -272,6 +273,33 @@ describe.skipIf(!DATABASE_URL)('resolution counters: confirmed vs assumed (integ
     expect(await storedResolutions()).toEqual({[assumedCounter(W())]: 1, [confirmedCounter(W())]: 1});
     for (const n of [a, b, c]) expect((await cast.admin.request('DELETE', `${T}/${n}`)).status).toBe(200);
     expect(await storedResolutions()).toEqual({});
+    await expectConsistent();
+  });
+
+  it('hand-offs: every ticket counts in created:<week> (assistant off too), a delete takes it off, the recount and the weekly stats agree', async () => {
+    const created = async () => (await db.helpdeskCounter.findUnique({where: {name: createdCounter(W())}}))?.value ?? 0;
+    // No AI key: the assistant is off, and the hand-offs still count.
+    const [a, , c] = [await openTicket(cast.alice), await openTicket(cast.alice), await openTicket(cast.bob)];
+    expect(await created()).toBe(3);
+    await setStatus(cast.agentA, a, 'waiting', 'solved');
+    expect((await cast.admin.request('DELETE', `${T}/${c}`)).status).toBe(200);
+    expect(await created()).toBe(2);
+
+    // Drift, then the nightly job: back to the tickets' count, and the weekly row says the same.
+    await db.$executeRaw`UPDATE "helpdesk_counters" SET "value" = 40 WHERE "name" = ${createdCounter(W())}`;
+    const old = weekKey(new Date(Date.now() - 9 * 7 * DAY));
+    await db.helpdeskCounter.create({data: {name: createdCounter(old), value: 3}});
+    const res = await inRequestScope(async () => {
+      const out = await handleJobDelivery(jobDelivery({id: 'job_recount_created', list: 'helpdesk-counters', data: null}), background);
+      await getDb()?.$disconnect();
+      return out;
+    });
+    expect(res.status).toBe(200);
+    expect(await created()).toBe(2);
+    expect(await db.helpdeskCounter.findUnique({where: {name: createdCounter(old)}})).toBeNull();
+    await runWeeklyStats(db);
+    const week = await db.helpdeskStatsWeekly.findUnique({where: {week: new Date(`${W()}T00:00:00Z`)}, select: {ticketsCreated: true}});
+    expect(week?.ticketsCreated).toBe(2);
     await expectConsistent();
   });
 

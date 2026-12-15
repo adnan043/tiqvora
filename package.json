@@ -17,7 +17,8 @@
     "setup": "node scripts/platform.mjs setup",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "prisma db seed",
-    "dev-admin": "node scripts/platform.mjs dev-admin"
+    "dev-admin": "node scripts/platform.mjs dev-admin",
+    "db:demo": "docker compose exec -T db psql -U postgres -d site -q -f - < scripts/demo-data.local.sql"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.3.4",

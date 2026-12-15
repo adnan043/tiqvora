@@ -1,5 +1,5 @@
 import {Prisma, type PrismaClient} from '../../generated/prisma/client';
-import {KB_SEARCH_VECTOR, tsTerm} from '../kb/search';
+import {KB_SEARCH_VECTOR, KB_SUMMARY_VECTOR, tsTerm} from '../kb/search';
 import type {Source} from './prompt';
 
 /**
@@ -13,6 +13,11 @@ import type {Source} from './prompt';
  * chunk and matches nothing (checked on the seeded data). A question is matched instead by its
  * meaningful words (stop words dropped, up to MAX_TERMS), OR-ed together: words of 4+ characters
  * as prefixes, shorter ones exactly (`tsTerm`: "uk" must not match "ukulele").
+ *
+ * An article's FIRST chunk (`position` 0) is matched together with the article's summary
+ * (`KB_SUMMARY_VECTOR`): a question whose words are only in the summary ("bag split" → "A bag
+ * arrived split") still finds that article, through its first chunk. Other chunks, and snippets,
+ * are matched on their own vector.
  *
  * Score = `ts_rank_cd` × coverage (the share of the question's words the chunk contains), × 0.8
  * for an article not reviewed in 180 days. Only chunks scoring ≥ MIN_RANK are sources.
@@ -143,13 +148,26 @@ async function search(db: PrismaClient, terms: string[]): Promise<Row[]> {
       FROM (
         SELECT c."id", c."article_id", c."heading", c."text",
           COALESCE(a."title", sn."question") AS "title", a."slug",
-          ts_rank_cd(${KB_SEARCH_VECTOR}, ${tsq}) AS "rank",
-          ${KB_SEARCH_VECTOR} AS "vec",
+          ts_rank_cd(v."vec", ${tsq}) AS "rank",
+          v."vec",
           (a."last_reviewed_at" < now() - interval '180 days') AS "stale"
         FROM "kb_chunks" c
         LEFT JOIN "kb_articles" a ON a."id" = c."article_id"
         LEFT JOIN "kb_snippets" sn ON sn."id" = c."snippet_id"
-        WHERE ${KB_SEARCH_VECTOR} @@ ${tsq}
+        -- An article's first chunk carries its summary's words too.
+        CROSS JOIN LATERAL (
+          SELECT CASE WHEN c."position" = 0 AND ${KB_SUMMARY_VECTOR} IS NOT NULL
+            THEN ${KB_SEARCH_VECTOR} || ${KB_SUMMARY_VECTOR} ELSE ${KB_SEARCH_VECTOR} END AS "vec"
+        ) v
+        -- The candidates, both by a GIN index: chunks with a word, and the first chunks of
+        -- published articles whose summary has one.
+        WHERE c."id" IN (
+            SELECT c2."id" FROM "kb_chunks" c2 WHERE c2."search_vec" @@ ${tsq}
+            UNION
+            SELECT f."id" FROM "kb_articles" a2
+            JOIN "kb_chunks" f ON f."article_id" = a2."id" AND f."position" = 0
+            WHERE a2."status" = 'published' AND a2."summary_vec" @@ ${tsq}
+          )
           AND ((c."article_id" IS NOT NULL AND a."status" = 'published') OR c."snippet_id" IS NOT NULL)
         ORDER BY "rank" DESC, c."id" ASC
         LIMIT ${CANDIDATES}

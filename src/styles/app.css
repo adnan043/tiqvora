@@ -2870,6 +2870,16 @@ input.file-input:disabled::file-selector-button {
   .composer {
     padding: var(--space-2);
   }
+
+  /* A phone: the box takes the full width, Send under it. */
+  .composer-box {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .composer-input {
+    flex: none;
+  }
 }
 
 /* ---------- conversation list item ---------- */

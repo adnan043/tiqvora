@@ -17,7 +17,8 @@
  *                               week's ≤ 7 `question_stats_daily` rows, this month's `ai_usage` row, the
  *                               budget (database row, not the cache: money; `spend` only for
  *                               HELPDESK_SETTINGS holders), Phase 4's open `health_issues` counts
- *                               (≤ 100 rows read) and, for KB editors, up to 7 failed knowledge files
+ *                               (≤ 100 rows read), this week's `created:` counter (the hand-offs) and, for KB
+ *                               editors, up to 7 failed knowledge files
  *                               (6 shown, "6+" from 7). ONE Promise.all.
  *   GET /weeks?count=4|13       WeeksReport: `helpdesk_stats_weekly` (≤ 13 primary-key rows, written
  *                               nightly by src/server/helpdesk/weekly.ts), missing weeks as zeros.
@@ -68,7 +69,7 @@ import {
 import {config} from '../../platform/config';
 import {can, requireAuth, requirePermission, withDb, withViewer} from '../../platform/guards';
 import {monthUsage} from '../ai/usage';
-import {weekKey} from '../helpdesk/state';
+import {createdCounter, weekKey} from '../helpdesk/state';
 import {mondayBefore} from '../helpdesk/weekly';
 import {PERMISSIONS} from '../permissions';
 
@@ -192,6 +193,8 @@ export interface OverviewInput {
   /** Failed knowledge files read (≤ FAILED_FILES_TAKE = 7), or null when the viewer can't edit knowledge. */
   failedFiles: number | null;
   canSettings: boolean;
+  /** This week's `created:<week>` counter (tickets created = chat hand-offs); 0 when missing. */
+  handOffs: number;
 }
 
 /** The Overview's numbers and "Needs attention" items. Pure: tested. */
@@ -239,6 +242,7 @@ export function buildOverview(o: OverviewInput): HelpdeskOverview {
   return {
     week: {from, to: isoDay(utcToday(o.today))},
     ...sums,
+    handOffs: o.handOffs,
     answeredByDay,
     // Money is for who may change the budget (HELPDESK_SETTINGS); left out for everyone else.
     ...(o.canSettings ? {spend: {month: o.usage.month, spentCents: o.usage.spentCents, capCents: o.capCents, requests: o.usage.requests}} : {}),
@@ -396,7 +400,7 @@ export const helpdeskReportRoutes = new Hono()
     // `can` takes the viewer-only context; this one also carries `db` (Hono's Set is invariant).
     const viewerCtx = c as unknown as Parameters<typeof can>[0];
     const [canKb, canSettings] = await Promise.all([can(viewerCtx, PERMISSIONS.KB_EDIT), can(viewerCtx, PERMISSIONS.HELPDESK_SETTINGS)]);
-    const [days, usage, settings, openIssues, failed] = await Promise.all([
+    const [days, usage, settings, openIssues, failed, created] = await Promise.all([
       // ≤ 7 rows by primary key.
       db.questionStatsDaily.findMany({
         where: {day: {gte: monday, lte: today}},
@@ -413,6 +417,8 @@ export const helpdeskReportRoutes = new Hono()
       canKb
         ? db.kbSource.findMany({where: {state: 'failed'}, orderBy: {updatedAt: 'desc'}, take: FAILED_FILES_TAKE, select: {id: true}})
         : null,
+      // The week's hand-offs: one counter row by primary key (kept by state.ts, recounted nightly).
+      db.helpdeskCounter.findUnique({where: {name: createdCounter(weekKey(now))}, select: {value: true}}),
     ]);
     return c.json(
       buildOverview({
@@ -425,6 +431,7 @@ export const helpdeskReportRoutes = new Hono()
         openIssues,
         failedFiles: failed ? failed.length : null,
         canSettings,
+        handOffs: created?.value ?? 0,
       }) satisfies HelpdeskOverview
     );
   })

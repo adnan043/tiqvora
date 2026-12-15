@@ -1,32 +1,50 @@
 ---
-import BrandMark from '../components/BrandMark.astro';
-import {ABOUT, withName} from '../content/site';
+import {ABOUT, withName, FALLBACK_NAME} from '../content/site';
 import Base from '../layouts/Base.astro';
+import {Icon} from '../portal/ui/icon';
 import {staticContext} from '../server/page';
 
 // Static: built once, served as a file. The header fills the visitor in, in the browser.
 export const prerender = true;
 
 const {site, viewer} = await staticContext(Astro.request);
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 ---
 
 <Base site={site} viewer={viewer} isStatic title="About" description={withName(ABOUT.lede, name)}>
-  <main id="main" tabindex="-1" class="wrap narrow section">
-    <BrandMark site={site} size={56} />
-    <h1 data-brand-text={ABOUT.title}>{withName(ABOUT.title, name)}</h1>
-    <p class="lede">{withName(ABOUT.lede, name)}</p>
-    {
-      ABOUT.sections.map(section => (
-        <section class="about-section">
-          <h2>{section.heading}</h2>
-          <p>{withName(section.body, name)}</p>
-        </section>
-      ))
-    }
-    <div class="actions">
-      <a class="button" href="/account/register/?next=%2Fabout%2F" data-astro-prefetch data-guest-only>Create an account</a>
-      <a class="button ghost" href="/blog/" data-astro-prefetch>Read the blog</a>
+  <main id="main" tabindex="-1" class="pub about">
+    <header class="page-top glow pub-top">
+      <div class="wrap page-top-inner pub-top-inner">
+        <span class="kick rise">About</span>
+        <h1 class="display rise rise-1" data-brand-text={ABOUT.title}>{withName(ABOUT.title, name)}</h1>
+        <p class="lede rise rise-2" data-brand-text={ABOUT.lede}>{withName(ABOUT.lede, name)}</p>
+      </div>
+    </header>
+
+    <div class="wrap pub-narrow pub-body about-sections">
+      {
+        ABOUT.sections.map((section, i) => (
+          <section class="about-card">
+            <span class="about-num">{String(i + 1).padStart(2, '0')}</span>
+            <h2>{section.heading}</h2>
+            <p data-brand-text={section.body}>{withName(section.body, name)}</p>
+          </section>
+        ))
+      }
     </div>
+
+    <section class="wrap pub-cta" aria-labelledby="about-cta-title">
+      <div class="deep cta">
+        <h2 id="about-cta-title">Need a hand?</h2>
+        <p>Browse every guide by topic, or read what’s new on the blog.</p>
+        <div class="cta-actions">
+          <a class="button button-white button-lg" href="/help/">
+            Browse the help center
+            <Icon name="arrow-right" size={18} />
+          </a>
+          <a class="button button-line button-lg" href="/blog/" data-astro-prefetch>Read the blog</a>
+        </div>
+      </div>
+    </section>
   </main>
 </Base>

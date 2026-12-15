@@ -1,3 +1,4 @@
+import {FALLBACK_NAME} from '../../content/site';
 import {Hono} from 'hono';
 
 import type {Site} from '../../lib/types';
@@ -15,7 +16,7 @@ export const siteRoutes = new Hono().get('/', async c => {
   const site: Site | null = raw
     ? {
         id: Number(raw.id),
-        name: String(raw.name ?? '') || 'My site',
+        name: String(raw.name ?? '') || FALLBACK_NAME,
         favIcon: (raw.favIcon as string | null) ?? null,
         logo: (raw.logo as string | null) ?? null,
       }

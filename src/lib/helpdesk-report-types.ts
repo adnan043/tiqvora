@@ -122,10 +122,17 @@ export interface HelpdeskOverview {
   week: {from: string; to: string};
   questions: number;
   answered: number;
+  /** Questions the ASSISTANT passed to a person (`handed_off`): not every hand-off (see `handOffs`). */
   handedOff: number;
   noSource: number;
   helpfulUp: number;
   helpfulDown: number;
+  /**
+   * Conversations sent to the team this UTC week: tickets created (every ticket is a chat hand-off),
+   * the `created:<week>` counter. Counts the ones made with the assistant off, or by the customer
+   * pressing "Talk to a person", which no question outcome records.
+   */
+  handOffs: number;
   /** Answers per day, Monday first, today last (length 1–7, zeros filled). */
   answeredByDay: number[];
   /**

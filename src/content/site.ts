@@ -6,10 +6,18 @@
  * up without a Publish. Use `{name}` in any string below for the site name.
  */
 
+/**
+ * The name shown when the platform has none (local dev, or the platform is
+ * unreachable). Live, the name set in the dashboard wins.
+ */
+export const FALLBACK_NAME = 'Tiqvora';
+
 /** Search and social basics. The NAME comes from the platform (above). */
 export const SITE = {
   /** One sentence: the meta description of pages that have none of their own. Use `{name}`. */
   description: 'Answers, guides and help from the {name} team: search the help center, ask the assistant or reach a person.',
+  /** One short line under the logo in the footer. Use `{name}` if you like. */
+  tagline: 'Guides, an assistant, and a team to help when you need it.',
   /** `en`, `fr`, … : the page language (screen readers, search engines). */
   lang: 'en',
   /**
@@ -45,67 +53,116 @@ export const NAV: NavItem[] = [
 ];
 
 /**
- * The home page, top to bottom (`src/pages/index.astro`). Each block is one
- * section; reorder or drop freely. Rewrite every word for the business. Use
- * `{name}` for the site name. No invented reviews or numbers.
+ * The home page, top to bottom (`src/pages/index.astro`): the product's landing page.
+ * Each block is one section; reorder or drop freely. Use `{name}` for the site name.
+ * No invented reviews, customers or numbers: the drawings on the page are marked as
+ * examples.
  *
- * The categories and popular articles are NOT here: the help center's own
- * content (`/site-api/kb/home`) fills them in the browser.
+ * `demo.chapters` are the four chapters of the chat demo under the hero (an animated
+ * drawing of the real widget and inbox). The words INSIDE the drawing are in the page.
  */
 export const HOME = {
-  hero: {
-    eyebrow: '{name} help center',
-    title: 'Get answers fast',
-    body: 'Search our guides, ask the assistant, or reach a person on the team.',
-    /** The search box: a visible label, an example, the button. */
-    label: 'Search the help center',
-    placeholder: 'For example: change my password',
-    button: 'Search',
-    /** Shown under the box when the search is too short (the server ignores under 2 characters). */
-    tooShort: 'Type at least 2 characters to search.',
-    /** The row of category links under the box (filled from the help center). */
-    topics: 'Popular topics:',
-    browse: 'Browse the help center',
+  meta: {
+    description:
+      '{name} answers your customers from your own help articles, shows its sources, and hands anything tricky to your team in one shared inbox.',
   },
-  popular: {title: 'Popular articles', link: 'All topics'},
-  how: {
-    eyebrow: 'How it works',
-    title: 'Help in three steps',
-    /** `icon`: one of the names in `src/components/home/Icon.astro`. */
-    steps: [
-      {icon: 'search', title: 'Search the help center', body: 'Type your question in a few words. Most answers are one search away.'},
-      {icon: 'message', title: 'Ask the assistant', body: 'Ask in your own words. It answers from our articles and shows where each answer comes from.'},
-      {icon: 'headset', title: 'Talk to a person', body: 'Still stuck? Ask for a person and someone from the team picks it up.'},
+  hero: {
+    /** The small pill above the title (it jumps to the demo). */
+    announce: {badge: 'New', text: 'Watch a chat go from question to solved'},
+    /** The title; `accent` is drawn in the brand gradient on its own line. */
+    title: 'Customer support that',
+    accent: 'answers itself',
+    body: '{name} answers your customers from your own help articles, shows where every answer came from, and passes anything tricky to your team in one shared inbox.',
+    primary: 'Watch how it works',
+    ask: 'Try the assistant',
+    help: 'Visit the help center',
+    points: ['Answers only from your articles', 'Says when it isn’t sure', 'A person is one click away'],
+  },
+  demo: {
+    eyebrow: 'How a chat works',
+    title: 'From first question',
+    accent: 'to solved',
+    body: 'Four steps, start to finish. Pick a chapter, or let it play.',
+    chapters: [
+      {title: 'Ask', body: 'A customer asks in the chat on your site. No account needed.'},
+      {title: 'Answer', body: 'The assistant answers from your articles and links its sources.'},
+      {title: 'Hand off', body: 'When it can’t help, it says so and passes the chat to your team.'},
+      {title: 'Solve', body: 'Your team replies from one inbox, with a drafted reply to start from.'},
     ],
   },
-  blog: {title: 'Latest from the blog', link: 'All posts'},
+  pillars: [
+    {icon: 'book-open', title: 'Help center', body: 'Guides your customers can search, by topic.'},
+    {icon: 'sparkles', title: 'AI assistant', body: 'Answers from those guides, around the clock.'},
+    {icon: 'inbox', title: 'Shared inbox', body: 'Every hand-off in one place for your team.'},
+  ],
+  features: {
+    eyebrow: 'Features',
+    title: 'Everything support needs,',
+    accent: 'in one place',
+    body: 'Write your answers once. Your help center, the assistant and your team all use them.',
+    items: {
+      sources: {title: 'Answers with sources', body: 'Every reply links the articles it came from, so customers can check, and so can you.'},
+      search: {title: 'A help center people can search', body: 'Topics, articles and a search that finds the right guide in a few words.'},
+      files: {title: 'Bring the docs you already have', body: 'Upload PDF, Word, Markdown or text files. Each becomes a draft article to review.'},
+      inbox: {title: 'One inbox for the whole team', body: 'Assign, reply, add private notes and keep every hand-off moving, with the customer’s chat attached.'},
+      suggest: {title: 'Suggest reply', body: 'A first draft from your articles, ready to edit and send.'},
+      health: {title: 'See what’s missing', body: 'Questions the assistant couldn’t answer, so you know what to write next.'},
+      lab: {title: 'Test before customers do', body: 'Ask the assistant anything in the Test Lab and see which articles it used.'},
+    },
+  },
+  insights: {
+    eyebrow: 'Analytics',
+    title: 'Know what’s working',
+    body: 'See how many questions came in, how many were solved, and which answers customers found helpful.',
+    points: [
+      {title: 'Solved, week by week', body: 'Created and solved conversations at a glance.'},
+      {title: 'Confirmed or assumed', body: 'Whether the customer said it was solved, or simply went quiet.'},
+      {title: 'Ratings on replies', body: 'A thumbs up or down on answers, so weak articles stand out.'},
+    ],
+  },
+  trust: {
+    eyebrow: 'Honest by design',
+    title: 'An assistant you can trust with your customers',
+    items: [
+      {icon: 'book-open', title: 'Only your articles', body: 'It answers from what you published. Nothing made up.'},
+      {icon: 'file', title: 'Shows its sources', body: 'Links to the articles behind every answer.'},
+      {icon: 'info', title: 'Says when it isn’t sure', body: 'No confident guesses. It tells the customer.'},
+      {icon: 'headset', title: 'A person is one click away', body: '“Talk to a person” is in every chat.'},
+    ],
+  },
+  blog: {eyebrow: 'Blog', title: 'Latest from the blog', link: 'All posts', empty: 'No posts yet', emptyBody: 'New posts will appear here. Check back soon.'},
   faq: {
-    eyebrow: 'Questions',
-    title: 'About getting help',
+    eyebrow: 'FAQ',
+    title: 'Questions, answered',
+    body: 'How the help center, the assistant and your team work together.',
     items: [
       {
-        q: 'Where do the answers come from?',
-        a: 'From the articles in our help center, written and kept up to date by our team.',
+        q: 'Where do the assistant’s answers come from?',
+        a: 'From the articles in your help center. It reads them to answer and links the ones it used, so every reply can be checked.',
       },
       {
-        q: 'Can I trust the assistant?',
-        a: 'It answers only from our help center and lists the articles it used, so you can check. It can be wrong: when it is not sure, it says so and offers you a person.',
+        q: 'What happens when it doesn’t know?',
+        a: 'It says so instead of guessing, and offers “Talk to a person”. The question arrives in your team’s inbox with the chat so far.',
       },
       {
-        q: 'Can I talk to a person?',
-        a: 'Yes. If the articles and the assistant do not solve it, ask for a person and someone from the team takes it from there.',
+        q: 'Can I use the documents I already have?',
+        a: 'Yes. Upload PDF, Word, Markdown or text files and each one becomes a draft article you review before it goes live. You can also import articles from Markdown or CSV.',
       },
       {
-        q: 'Do I need an account?',
-        a: 'No. The help center is open to everyone, with no sign-in needed.',
+        q: 'Do customers need an account?',
+        a: 'Not to read articles or ask the assistant. To send a message to the team they sign in, so you know where to reply.',
+      },
+      {
+        q: 'How do I know the assistant is doing a good job?',
+        a: 'Try any question in the Test Lab first. Afterwards, analytics show ratings on replies and the questions it couldn’t answer.',
       },
     ],
   },
   cta: {
-    title: 'Still looking for something?',
-    body: 'Every topic and article is in the help center, open around the clock.',
-    primary: 'Browse the help center',
-    secondary: 'Read the blog',
+    title: 'See it answer a real question',
+    body: 'Open the chat and ask anything. It answers from this help center, just like it will from yours.',
+    ask: 'Try the assistant',
+    help: 'Visit the help center',
   },
 };
 

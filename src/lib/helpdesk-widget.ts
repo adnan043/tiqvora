@@ -49,7 +49,7 @@ function tabStorage(): StorageLike | null {
 }
 
 const KEEP = 50;
-/** Full screen (and so modal) at tablet width and below; a 400px side sheet above. */
+/** Full screen (and so modal) at tablet width and below; a 384px card above the launcher above. */
 const FULL = '(max-width: 1024px)';
 const API = '/site-api/helpdesk';
 const NEAR_LIMIT = ASK_LIMITS.questionMax - 50;
@@ -63,6 +63,9 @@ const T = {
   note: 'Answers come from our help center and can be wrong.',
   person: 'Talk to a person',
   looking: 'Looking for an answer…',
+  searching: 'Searching the help center…',
+  subtitle: 'Answers from our help center',
+  subtitleOff: 'Our team replies in My support',
   failed: 'We couldn’t reach the assistant. Check your connection and try again.',
   short: `Type a question of at least ${ASK_LIMITS.questionMin} characters.`,
   noteNeeded: 'Tell us what you need help with.',
@@ -133,19 +136,36 @@ function icon(paths: string[]): SVGSVGElement {
 }
 const CHAT_ICON = ['M7.9 20A9 9 0 1 0 4 16.1L2 22Z'];
 const CLOSE_ICON = ['M18 6 6 18', 'm6 6 12 12'];
+const SEND_ICON = ['m5 12 7-7 7 7', 'M12 19V5'];
+const BACK_ICON = ['m15 18-6-6 6-6'];
+const PERSON_ICON = ['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'];
+const UP_ICON = [
+  'M7 10v12',
+  'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z',
+];
+const DOWN_ICON = [
+  'M17 14V2',
+  'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z',
+];
 
+/** What a pending button showed (its icon and words), put back when it is done. */
+const before = new WeakMap<HTMLButtonElement, Node[]>();
+
+/** `label`: the words while pending ('' for an icon-only button: the spinner alone); null: done. */
 function setPending(b: HTMLButtonElement, label: string | null): void {
-  if (label) {
-    b.dataset.label = b.textContent ?? '';
+  if (label !== null) {
+    if (!before.has(b)) before.set(b, Array.from(b.childNodes));
     b.disabled = true;
     b.setAttribute('aria-busy', 'true');
     const spin = el('span', 'spinner');
     spin.setAttribute('aria-hidden', 'true');
-    b.replaceChildren(spin, document.createTextNode(label));
+    b.replaceChildren(spin, ...(label ? [document.createTextNode(label)] : []));
   } else {
     b.disabled = false;
     b.removeAttribute('aria-busy');
-    b.textContent = b.dataset.label ?? '';
+    const kids = before.get(b);
+    before.delete(b);
+    if (kids) b.replaceChildren(...kids);
   }
 }
 
@@ -159,10 +179,20 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     return;
   }
 
+  /** No assistant (no AI key, or turned off): a hand-off gets no AI summary, so none is promised. */
+  const assistantOn = cfg.assistant;
   const panelId = 'hd-panel';
   const titleId = 'hd-title';
+  // A round button: the chat mark while closed, an X while open (it toggles the panel). Its words
+  // (visually hidden) are its name: the site's launcher label, then "Close chat".
+  const launcherText = cfg.launcherLabel || 'Help';
   const launcher = button('', 'hd-launcher button');
-  launcher.append(icon(CHAT_ICON), el('span', '', cfg.launcherLabel || 'Help'));
+  const chatMark = icon(CHAT_ICON);
+  chatMark.classList.add('hd-launcher-chat');
+  const closeMark = icon(CLOSE_ICON);
+  closeMark.classList.add('hd-launcher-close');
+  const launcherName = el('span', 'hd-launcher-text', launcherText);
+  launcher.append(chatMark, closeMark, launcherName);
   launcher.setAttribute('aria-expanded', 'false');
   launcher.setAttribute('aria-haspopup', 'dialog');
   root.append(launcher);
@@ -237,7 +267,8 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
 
   /** Inline buttons sit only on the latest reply; the header's stays. */
   const personButton = (primary: boolean, inline = true) => {
-    const b = button(T.person, `button${primary ? '' : ' button-secondary'}${inline ? ' hd-inline-person' : ' hd-head-person'}`);
+    const b = button(T.person, `button${primary ? '' : ' button-secondary'}${inline ? ' button-sm hd-inline-person' : ' hd-head-person'}`);
+    if (inline) b.prepend(icon(PERSON_ICON));
     b.addEventListener('click', () => void talkToPerson(b));
     return b;
   };
@@ -270,6 +301,18 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     row.append(...nodes);
     return row;
   };
+  /** "Back to chat": closes the hand-off box and returns to the question box. */
+  const backToChat = (b: HTMLElement): HTMLButtonElement => {
+    const back = button('Back to chat', 'button button-ghost button-sm hd-back');
+    back.prepend(icon(BACK_ICON));
+    back.addEventListener('click', () => {
+      if (sending) return;
+      b.remove();
+      if (personBox === b) personBox = null;
+      input.focus();
+    });
+    return back;
+  };
   const link = (text: string, href: string, className = 'button'): HTMLAnchorElement => {
     const a = el('a', className, text);
     a.href = href;
@@ -301,9 +344,10 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     endedNote.setAttribute('role', 'alert');
     show(
       b,
+      backToChat(b),
       title,
       ...(ended ? [endedNote] : []),
-      el('p', '', 'Sign in so our team can reply to you. We’ll keep this conversation and send it with your request.'),
+      el('p', 'hd-person-lede', 'Sign in so our team can reply to you. We’ll keep this conversation and send it with your request.'),
       ...hours(),
       actions(signIn, register)
     );
@@ -320,14 +364,17 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     const n = transcript.length;
     const asked = transcript.some(l => l.role === 'customer');
     const field = el('div', 'field');
-    const label = el('label', '', asked ? 'Anything else our team should know?' : 'What do you need help with?');
+    const label = el('label', '', asked ? 'Add a note' : 'What do you need help with?');
+    if (asked) label.append(el('span', 'hd-optional', ' (optional)'));
     label.htmlFor = 'hd-handoff-note';
     const note = el('textarea');
     note.id = 'hd-handoff-note';
     note.rows = 3;
     note.placeholder = asked ? 'e.g. My order number is 4471.' : 'e.g. My grinder makes a loud noise since yesterday.';
-    const hint = el('p', 'field-hint', asked ? 'Optional.' : 'Required.');
+    // "(optional)" sits in the label; a required note says so under the field.
+    const hint = el('p', 'field-hint', 'Required.');
     hint.id = 'hd-handoff-hint';
+    hint.hidden = asked;
     const count = el('p', 'field-hint');
     count.id = 'hd-handoff-count';
     count.hidden = true;
@@ -335,28 +382,29 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     err.id = 'hd-handoff-error';
     err.setAttribute('role', 'alert');
     err.hidden = true;
-    note.setAttribute('aria-describedby', 'hd-handoff-hint hd-handoff-count hd-handoff-error');
+    note.setAttribute('aria-describedby', `${asked ? '' : 'hd-handoff-hint '}hd-handoff-count hd-handoff-error`);
     if (!asked) note.required = true;
     // Kit order: label, field, hint (hidden while there is an error), counter, error.
     field.append(label, note, hint, count, err);
     const form = el('form');
     form.noValidate = true;
-    const go = button('Send to our team', 'button');
+    const go = button('Send to our team', 'button hd-person-send');
     go.type = 'submit';
-    const keep = button('Keep chatting');
-    form.append(field, actions(go, keep));
+    const keep = backToChat(b);
+    form.append(field, go);
     const status = el('p', 'hd-error');
     status.setAttribute('role', 'alert');
     status.hidden = true;
     const title = lead(T.person);
     show(
       b,
+      keep,
       title,
       el(
         'p',
-        '',
+        'hd-person-lede',
         n && asked
-          ? `We’ll send this conversation (${n} ${n === 1 ? 'message' : 'messages'}) to our team with a short summary. They’ll reply in My support, on your dashboard.`
+          ? `We’ll send this conversation (${n} ${n === 1 ? 'message' : 'messages'}) to our team${assistantOn ? ' with a short summary' : ''}. They’ll reply in My support, on your dashboard.`
           : 'Tell us what you need, and our team will reply in My support, on your dashboard.'
       ),
       form,
@@ -367,7 +415,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     const fieldError = (text: string) => {
       err.textContent = text;
       err.hidden = !text;
-      hint.hidden = !!text;
+      hint.hidden = asked || !!text;
       if (text) note.setAttribute('aria-invalid', 'true');
       else note.removeAttribute('aria-invalid');
     };
@@ -392,11 +440,6 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
       showNoteCount();
       // Over the limit shows at once; "required" waits for a blur or a submit.
       if (checked || note.value.trim().length > NOTE_MAX) fieldError(problem());
-    });
-    keep.addEventListener('click', () => {
-      b.remove();
-      personBox = null;
-      input.focus();
     });
     form.addEventListener('submit', e => {
       e.preventDefault();
@@ -432,7 +475,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     keep.disabled = true;
     // The composer's Send is only disabled: the hand-off's own button shows the progress.
     setBusy(true, false);
-    const typing = dots();
+    const typing = dots('Sending to our team…');
     log.append(typing);
     scroll();
     announce('Sending your conversation to our team…');
@@ -500,7 +543,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     if (now) {
       // Focus on the title says it (no announcement on top).
       const title = lead(`Thanks, we’ve got it. Your request number is #${number}.`);
-      show(b, title, el('p', '', 'You’ll see our reply in My support.'), ...hours(), actions(view));
+      show(b, backToChat(b), title, el('p', 'hd-person-lede', 'You’ll see our reply in My support.'), ...hours(), actions(view));
       title.focus();
       return;
     }
@@ -511,7 +554,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
       void talkToPersonFresh(again);
     });
     const title = lead('You’ve already sent a request');
-    show(b, title, el('p', '', `Your request number is #${number}. Add to it there, or start a new one.`), actions(view, again));
+    show(b, backToChat(b), title, el('p', 'hd-person-lede', `Your request number is #${number}. Add to it there, or start a new one.`), actions(view, again));
     title.focus();
   }
 
@@ -526,9 +569,13 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
 
   const helpful = (logId: string): HTMLElement => {
     const box = el('div', 'hd-helpful');
-    const label = el('span', 'hd-muted', 'Was this helpful?');
-    const yes = button('Yes', 'button button-secondary hd-tap');
-    const no = button('No', 'button button-secondary hd-tap');
+    const label = el('span', 'hd-helpful-label', 'Was this helpful?');
+    const yes = button('', 'hd-vote');
+    const no = button('', 'hd-vote');
+    yes.setAttribute('aria-label', 'Yes, helpful');
+    no.setAttribute('aria-label', 'No, not helpful');
+    yes.append(icon(UP_ICON));
+    no.append(icon(DOWN_ICON));
     // Not a live region: it receives focus when the vote is saved.
     const status = el('span', 'hd-muted');
     box.append(label, yes, no, status);
@@ -537,7 +584,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
         const hadFocus = document.activeElement === b;
         const other = b === yes ? no : yes;
         other.disabled = true;
-        setPending(b, 'Sending…');
+        setPending(b, '');
         status.textContent = '';
         let failure = T.failed;
         try {
@@ -570,10 +617,16 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     return box;
   };
 
+  /** An answer's text: one paragraph per blank-line-separated block (the message's gap between them). */
+  const paragraphs = (text: string): HTMLElement[] => {
+    const blocks = text.split(/\n\s*\n/).map(t => t.trim()).filter(Boolean);
+    return (blocks.length ? blocks : [text]).map(t => el('p', 'hd-answer', t));
+  };
+
   /** A restored assistant line: its text and its sources, nothing to act on. */
   const pastReply = (line: Line) => {
     const msg = el('div', 'hd-msg hd-msg-ai');
-    msg.append(el('p', 'hd-answer', line.text));
+    msg.append(...paragraphs(line.text));
     const cites = sources(line.citations ?? []);
     if (cites) msg.append(cites);
     log.append(msg);
@@ -593,7 +646,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     let cites: AskCitation[] = [];
     if (status === 'handoff') {
       text = answer || T.handoff;
-      msg.append(el('p', 'hd-answer', text), personButton(true));
+      msg.append(...paragraphs(text), personButton(true));
     } else if (status === 'no_source') {
       text = T.noSource;
       msg.append(el('p', 'hd-answer', text), personButton(false));
@@ -607,11 +660,14 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     } else {
       cites = safeCitations(result.citations);
       text = answer || (cites.length ? T.found : T.noSource);
-      msg.append(el('p', 'hd-answer', text));
+      msg.append(...paragraphs(text));
       const box = sources(cites);
       if (box) msg.append(box);
-      if (typeof result.logId === 'string' && LOG_ID_RE.test(result.logId)) msg.append(helpful(result.logId));
-      msg.append(personButton(false), el('p', 'hd-note', T.note));
+      // One row under the answer: "Was this helpful?" on the left, "Talk to a person" on the right.
+      const row = el('div', 'hd-answer-actions');
+      if (typeof result.logId === 'string' && LOG_ID_RE.test(result.logId)) row.append(helpful(result.logId));
+      row.append(personButton(false));
+      msg.append(row);
       const follow = Array.isArray(result.followUps)
         ? result.followUps.filter(f => typeof f === 'string' && f).slice(0, 3)
         : [];
@@ -633,7 +689,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
   /** `pending`: Send shows "Sending…" (a question); false: only disabled (a hand-off, its own button shows it). */
   const setBusy = (on: boolean, pending = true) => {
     busy = on;
-    if (on && pending) setPending(send, 'Sending…');
+    if (on && pending) setPending(send, '');
     else if (on) send.disabled = true;
     else if (send.hasAttribute('aria-busy')) setPending(send, null);
     else send.disabled = false;
@@ -658,12 +714,12 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
   };
 
   /** The typing dots, hidden from screen readers (the live line says what is happening). */
-  const dots = (): HTMLElement => {
+  const dots = (words: string = T.searching): HTMLElement => {
     const typing = el('div', 'hd-msg hd-msg-ai hd-typing');
     typing.setAttribute('aria-hidden', 'true');
     const d = el('span', 'hd-dots');
     d.append(el('span'), el('span'), el('span'));
-    typing.append(d);
+    typing.append(d, el('span', 'hd-typing-text', words));
     return typing;
   };
 
@@ -742,13 +798,15 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     p.setAttribute('aria-labelledby', titleId);
 
     const head = el('header', 'hd-head');
+    const heading = el('div', 'hd-head-text');
     const title = el('h2', 'hd-title', cfg.name || 'Help');
     title.id = titleId;
+    heading.append(title, el('p', 'hd-subtitle', cfg.assistant ? T.subtitle : T.subtitleOff));
     const close = button('', 'hd-close button ghost');
     close.setAttribute('aria-label', 'Close chat');
     close.append(icon(CLOSE_ICON));
     close.addEventListener('click', () => toggle(false));
-    head.append(title, personButton(false, false), close);
+    head.append(heading, personButton(false, false), close);
 
     // The log is silent (`live` below says what changed, in short): reading every
     // source link and button as it is added drowns the answer.
@@ -759,7 +817,7 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     log.tabIndex = 0;
     live = el('p', 'visually-hidden');
     live.setAttribute('role', 'status');
-    const intro = el('div', 'hd-msg hd-msg-ai');
+    const intro = el('div', 'hd-msg hd-msg-ai hd-intro');
     if (cfg.greeting) intro.append(el('p', 'hd-answer', cfg.greeting));
     if (!cfg.assistant) intro.append(el('p', 'hd-answer', T.restingIntro));
     if (intro.childElementCount) log.append(intro);
@@ -774,13 +832,13 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
 
     const form = el('form', 'hd-composer');
     form.noValidate = true;
-    const label = el('label', 'hd-label', 'Ask a question');
+    const label = el('label', 'visually-hidden', 'Ask a question');
     label.htmlFor = 'hd-input';
     input = el('textarea', 'hd-input');
     input.id = 'hd-input';
     input.rows = 1;
     input.maxLength = ASK_LIMITS.questionMax;
-    input.placeholder = 'e.g. How do I change my order?';
+    input.placeholder = 'Ask a question';
     input.setAttribute('aria-describedby', 'hd-error hd-count');
     error = el('p', 'hd-error');
     error.id = 'hd-error';
@@ -789,11 +847,13 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     count = el('p', 'hd-muted hd-count');
     count.id = 'hd-count';
     count.hidden = true;
-    send = button('Send', 'button hd-send');
+    send = button('', 'button hd-send');
     send.type = 'submit';
+    send.setAttribute('aria-label', 'Send');
+    send.append(icon(SEND_ICON));
     const row = el('div', 'hd-row');
     row.append(input, send);
-    form.append(label, row, error, count);
+    form.append(label, row, error, count, el('p', 'hd-foot', T.note));
     form.addEventListener('submit', e => {
       e.preventDefault();
       void ask(input.value);
@@ -855,13 +915,16 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
   function toggle(open: boolean, focusInput = true) {
     if (open && !panel) {
       panel = build();
-      root.append(panel);
+      // Before the launcher: Tab from the panel's last control reaches the launcher (its close).
+      root.prepend(panel);
       launcher.setAttribute('aria-controls', panelId);
     }
     if (!panel) return;
     panel.hidden = !open;
-    launcher.hidden = open;
+    // The launcher stays (an X while open) above 1024px; full screen, the panel's own
+    // close takes its place and CSS hides it (.hd-open .hd-launcher).
     launcher.setAttribute('aria-expanded', String(open));
+    launcherName.textContent = open ? 'Close chat' : launcherText;
     root.classList.toggle('hd-open', open);
     modal();
     if (open) {
@@ -873,7 +936,22 @@ export async function mountHelpdeskWidget(root: HTMLElement): Promise<void> {
     }
   }
 
-  launcher.addEventListener('click', () => toggle(true));
+  launcher.addEventListener('click', () => toggle(!panel || panel.hidden));
+
+  // A page's own "Ask the assistant" / "Talk to a person" buttons (`data-hd-open`, Base.astro
+  // turns a click into `hd:open`). `hd-ready` shows those buttons (site.css): until the widget is
+  // here, or when it is off, they are hidden, so none of them ever does nothing.
+  document.addEventListener(
+    'hd:open',
+    e => {
+      if (!root.isConnected) return;
+      const person = (e as CustomEvent<unknown>).detail === 'person';
+      toggle(true, !person);
+      if (person) void talkToPerson();
+    },
+    {signal}
+  );
+  root.classList.add('hd-ready');
 
   // Back from signing in (same tab, within 30 minutes): reopen with the transcript and
   // the confirm step. Still signed out (they gave up): keep the flag until it expires.

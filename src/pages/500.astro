@@ -14,10 +14,12 @@ import {GUEST} from '../platform/auth';
 ---
 
 <Base site={null} viewer={GUEST} title="Something went wrong" noindex>
-  <main id="main" tabindex="-1" class="wrap narrow section center">
-    <p class="eyebrow">500</p>
+  <main id="main" tabindex="-1" class="page-plain glow">
+    <div class="wrap narrow center not-found">
+    <p class="display grad not-found-code" aria-hidden="true">500</p>
     <h1>Something went wrong</h1>
     <p class="lede">This page could not be shown just now. Try again in a minute.</p>
-    <p><a class="button" href="/" data-astro-prefetch>Back to home</a></p>
+    <p class="actions"><a class="button" href="/" data-astro-prefetch>Back to home</a></p>
+    </div>
   </main>
 </Base>

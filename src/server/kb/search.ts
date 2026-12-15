@@ -12,6 +12,16 @@ import type {KbSearchHit} from '../../lib/kb-types';
  */
 export const KB_SEARCH_VECTOR = Prisma.sql`c."search_vec"`;
 
+/**
+ * An article's summary (`excerpt`), STORED in `kb_articles.summary_vec` (migration
+ * 20261116063316): a trigger sets it to `setweight(to_tsvector('simple', excerpt), 'B')` on insert
+ * and on updates of the excerpt; GIN index `kb_articles_summary_vec_idx`. The summary belongs with
+ * the article's FIRST chunk (`position = 0`, its heading is the title): search and the assistant
+ * match that chunk on `chunk vector || summary vector`, so "bag split" finds an article whose
+ * summary says "A bag arrived split". The article table is aliased `a`.
+ */
+export const KB_SUMMARY_VECTOR = Prisma.sql`a."summary_vec"`;
+
 const MAX_PREFIX_WORDS = 8;
 
 /** Words this long or longer match as prefixes; shorter ones ("uk", "eu", "tea") only exactly. */
@@ -41,12 +51,41 @@ export function prefixQuery(q: string): string | null {
   return words.length ? words.map(tsTerm).join(' & ') : null;
 }
 
+/**
+ * The words of `q` OR-ed (`'bag | split:*'`), for the fallback when no article has them all, or
+ * `null` when no word of 2+ letters or digits is left. Same words and prefixes as `prefixQuery`.
+ */
+export function anyWordQuery(q: string): string | null {
+  const all = prefixQuery(q);
+  return all ? all.split(' & ').join(' | ') : null;
+}
+
 /** The tsquery for a visitor's search: their words as typed (websearch syntax) OR as prefixes. */
 export function kbTsQuery(q: string): Prisma.Sql {
   const prefix = prefixQuery(q);
   return prefix
     ? Prisma.sql`(websearch_to_tsquery('simple', ${q}) || to_tsquery('simple', ${prefix}))`
     : Prisma.sql`websearch_to_tsquery('simple', ${q})`;
+}
+
+/**
+ * Any of the visitor's words in the 'simple' configuration: which summaries are worth checking
+ * against the full query (the GIN index finds them). `NULL` (matches nothing) with no word.
+ */
+function kbAnyWordTsQuery(q: string): Prisma.Sql {
+  const any = anyWordQuery(q);
+  return any ? Prisma.sql`to_tsquery('simple', ${any})` : Prisma.sql`NULL::tsquery`;
+}
+
+/**
+ * The fallback's tsquery: any of the words, through the 'english' configuration, so stop words
+ * ("how", "the", "my") are dropped and the rest are stemmed, as prefixes ("splitting" →
+ * `'split':*`, "grinders" → `'grinder':*`, matching the stored 'simple' words "split", "grinder").
+ * `NULL` (matches nothing) with no word.
+ */
+function kbLooseTsQuery(q: string): Prisma.Sql {
+  const any = anyWordQuery(q);
+  return any ? Prisma.sql`to_tsquery('english', ${any})` : Prisma.sql`NULL::tsquery`;
 }
 
 /** Match markers ts_headline puts around hits: private-use characters no article contains; stripped. */
@@ -105,29 +144,66 @@ export function cleanSnippet(headline: string, textStart: string, textEnd: strin
 
 /**
  * The public help-center search: PUBLISHED articles only (snippets are never shown publicly),
- * one hit per article (its best chunk), best first. ONE query. `query` is what the visitor
- * typed (trimmed, 2–120 characters, checked by the route); `limit` 1–20.
+ * one hit per article (its best chunk, or its summary), best first. ONE query. `query` is what the
+ * visitor typed (trimmed, 2–120 characters, checked by the route); `limit` 1–20.
+ *
+ * What matches, in the one statement:
+ *   1. every word (`kbTsQuery`) in one chunk, or in an article's first chunk + its summary
+ *      (`KB_SUMMARY_VECTOR`; the snippet is then made from the summary), ranked by `ts_rank_cd`;
+ *   2. only when 1 found nothing: ANY of the words, stemmed (`kbLooseTsQuery`), in the same places,
+ *      ranked by `ts_rank` (more of the words and title hits first). Its scans are skipped when 1
+ *      found something (`NOT EXISTS`, worked out once).
  */
 export async function searchKb(db: PrismaClient, query: string, limit: number): Promise<KbSearchHit[]> {
   const q = query.trim().slice(0, 120);
   if (q.length < 2) return [];
   const take = Math.min(20, Math.max(1, Math.floor(limit)));
   const tsq = kbTsQuery(q);
+  const anyWord = kbAnyWordTsQuery(q);
+  const loose = kbLooseTsQuery(q);
+  // The first chunk with the summary: `f` is that chunk, `a` its (published) article.
+  const withSummary = Prisma.sql`(f."search_vec" || ${KB_SUMMARY_VECTOR})`;
   const rows = await db.$queryRaw<Row[]>`
-    WITH matched AS (
-      SELECT c."article_id", c."text", ts_rank_cd(${KB_SEARCH_VECTOR}, ${tsq}) AS rank
+    WITH strict AS (
+      (SELECT c."article_id", c."text", ts_rank_cd(${KB_SEARCH_VECTOR}, ${tsq}) AS rank
       FROM "kb_chunks" c
       WHERE c."article_id" IS NOT NULL AND ${KB_SEARCH_VECTOR} @@ ${tsq}
       ORDER BY rank DESC, c."id" DESC
-      LIMIT ${CANDIDATES}
+      LIMIT ${CANDIDATES})
+      UNION ALL
+      (SELECT a."id", a."excerpt", ts_rank_cd(${withSummary}, ${tsq}) AS rank
+      FROM "kb_articles" a
+      JOIN "kb_chunks" f ON f."article_id" = a."id" AND f."position" = 0
+      WHERE a."status" = 'published' AND ${KB_SUMMARY_VECTOR} @@ ${anyWord} AND ${withSummary} @@ ${tsq}
+      ORDER BY rank DESC, a."id" DESC
+      LIMIT ${CANDIDATES})
+    ),
+    loose AS (
+      (SELECT c."article_id", c."text", ts_rank(${KB_SEARCH_VECTOR}, ${loose}) AS rank
+      FROM "kb_chunks" c
+      WHERE NOT EXISTS (SELECT 1 FROM strict) AND c."article_id" IS NOT NULL AND ${KB_SEARCH_VECTOR} @@ ${loose}
+      ORDER BY rank DESC, c."id" DESC
+      LIMIT ${CANDIDATES})
+      UNION ALL
+      (SELECT a."id", a."excerpt", ts_rank(${withSummary}, ${loose}) AS rank
+      FROM "kb_articles" a
+      JOIN "kb_chunks" f ON f."article_id" = a."id" AND f."position" = 0
+      WHERE NOT EXISTS (SELECT 1 FROM strict) AND a."status" = 'published' AND ${KB_SUMMARY_VECTOR} @@ ${loose}
+      ORDER BY rank DESC, a."id" DESC
+      LIMIT ${CANDIDATES})
+    ),
+    matched AS (
+      SELECT s."article_id", s."text", s.rank, false AS loose FROM strict s
+      UNION ALL
+      SELECT l."article_id", l."text", l.rank, true AS loose FROM loose l
     ),
     best AS (
-      SELECT DISTINCT ON (m."article_id") m."article_id", m."text", m.rank
+      SELECT DISTINCT ON (m."article_id") m."article_id", m."text", m.rank, m.loose
       FROM matched m
       ORDER BY m."article_id", m.rank DESC
     ),
     top AS (
-      SELECT a."id", a."title", a."slug", k."name" AS category_name, k."slug" AS category_slug, b."text", b.rank
+      SELECT a."id", a."title", a."slug", k."name" AS category_name, k."slug" AS category_slug, b."text", b.rank, b.loose
       FROM best b
       JOIN "kb_articles" a ON a."id" = b."article_id" AND a."status" = 'published'
       JOIN "kb_categories" k ON k."id" = a."category_id"
@@ -135,7 +211,7 @@ export async function searchKb(db: PrismaClient, query: string, limit: number): 
       LIMIT ${take}
     )
     SELECT t."title", t."slug", t.category_name, t.category_slug,
-      ts_headline('simple', t."text", ${tsq}, ${HEADLINE}) AS snippet,
+      ts_headline('simple', t."text", CASE WHEN t.loose THEN ${loose} ELSE ${tsq} END, ${HEADLINE}) AS snippet,
       left(t."text", ${EDGE}) AS text_start, right(t."text", ${EDGE}) AS text_end
     FROM top t
     ORDER BY t.rank DESC, t."id" DESC`;

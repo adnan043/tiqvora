@@ -539,6 +539,11 @@ model KbArticle {
   updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
   /// The knowledge file this draft was read from (Phase 5). SetNull: deleting the file keeps its drafts.
   sourceId        Int?          @map("source_id")
+  /// The summary's full-text vector, kept by the database: the BEFORE INSERT OR UPDATE OF excerpt
+  /// trigger `kb_articles_summary_vec_trg` (migration ..._kb_articles_summary_search) sets it to
+  /// setweight(to_tsvector('simple', excerpt), 'B'). Never written by app code; read only in raw SQL
+  /// (`KB_SUMMARY_VECTOR`, src/server/kb/search.ts), with the article's first chunk.
+  summaryVec      Unsupported("tsvector")? @map("summary_vec")
   category        KbCategory    @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   source          KbSource?     @relation(fields: [sourceId], references: [id], onDelete: SetNull)
   chunks          KbChunk[]
@@ -553,6 +558,8 @@ model KbArticle {
   @@index([status, viewCount(sort: Desc), id(sort: Desc)])
   /// A knowledge file's drafts (also the FK's index).
   @@index([sourceId, id])
+  /// Help-center search and the assistant's sources: the summary's words.
+  @@index([summaryVec], type: Gin)
   @@map("kb_articles")
 }
 

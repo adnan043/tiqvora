@@ -56,12 +56,13 @@ function nonNegInt(value: unknown): number | null {
 /**
  * The nightly safety net for the Overview tiles (`helpdesk_counters`, kept on every write by
  * src/server/helpdesk/state.ts): recounts `unsolved`, `waiting_on_us` and this UTC week's
- * `solved:YYYY-MM-DD`, `confirmed:YYYY-MM-DD` and `assumed:YYYY-MM-DD` in ONE statement (two
- * counts on the status indexes, one on tickets(solved_at) joined to conversations), writes only the
- * rows that drifted, then prunes `solved:`/`confirmed:`/`assumed:` weeks older than 8 and presence
+ * `created:YYYY-MM-DD`, `solved:YYYY-MM-DD`, `confirmed:YYYY-MM-DD` and `assumed:YYYY-MM-DD` in ONE
+ * statement (two counts on the status indexes, one on tickets(created_at), one on tickets(solved_at)
+ * joined to conversations), writes only the rows that drifted, then prunes
+ * `created:`/`solved:`/`confirmed:`/`assumed:` weeks older than 8 and presence
  * rows older than 7 days (bounded batches). Safe to repeat: a second run changes nothing.
  *
- * The recount runs in a short transaction that FIRST locks those five counter rows (FOR UPDATE,
+ * The recount runs in a short transaction that FIRST locks those six counter rows (FOR UPDATE,
  * ORDER BY name: the same order `transition()` uses after its conversation/ticket locks). A status
  * change that wants to move them waits until the recount commits, then applies its delta to the
  * recounted value; one that committed before the lock is already in the counts. So a concurrent
@@ -74,6 +75,7 @@ async function recountHelpdeskCounters(db: PrismaClient): Promise<void> {
       await tx.$executeRaw`
         SELECT "name" FROM "helpdesk_counters"
         WHERE "name" IN ('unsolved', 'waiting_on_us',
+          'created:' || to_char(date_trunc('week', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD'),
           'solved:' || to_char(date_trunc('week', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD'),
           'confirmed:' || to_char(date_trunc('week', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD'),
           'assumed:' || to_char(date_trunc('week', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD'))
@@ -98,6 +100,10 @@ async function recountHelpdeskCounters(db: PrismaClient): Promise<void> {
           UNION ALL
           SELECT 'waiting_on_us', (SELECT count(*) FROM "conversations" WHERE "status" IN ('waiting', 'open'))::int
           UNION ALL
+          SELECT 'created:' || to_char(week.start, 'YYYY-MM-DD'),
+            (SELECT count(*) FROM "tickets" WHERE "created_at" >= week.start AT TIME ZONE 'UTC')::int
+          FROM week
+          UNION ALL
           SELECT 'solved:' || to_char(week.start, 'YYYY-MM-DD'),
             (SELECT count(*) FROM "tickets" WHERE "solved_at" >= week.start AT TIME ZONE 'UTC')::int
           FROM week
@@ -111,7 +117,7 @@ async function recountHelpdeskCounters(db: PrismaClient): Promise<void> {
         ON CONFLICT ("name") DO UPDATE SET "value" = EXCLUDED."value", "updated_at" = now()
         WHERE "helpdesk_counters"."value" <> EXCLUDED."value"`;
     },
-    // Three index counts and a write; status changes queue behind the row locks meanwhile.
+    // Four index counts and a write; status changes queue behind the row locks meanwhile.
     {maxWait: 5_000, timeout: 20_000}
   );
   // '<prefix>:YYYY-MM-DD' sorts by date within a prefix: older than 8 weeks goes (a few rows a year).
@@ -120,7 +126,8 @@ async function recountHelpdeskCounters(db: PrismaClient): Promise<void> {
       SELECT to_char(date_trunc('week', now() AT TIME ZONE 'UTC') - interval '8 weeks', 'YYYY-MM-DD') AS week
     )
     DELETE FROM "helpdesk_counters" USING cutoff
-    WHERE ("name" LIKE 'solved:%' AND "name" < 'solved:' || cutoff.week)
+    WHERE ("name" LIKE 'created:%' AND "name" < 'created:' || cutoff.week)
+       OR ("name" LIKE 'solved:%' AND "name" < 'solved:' || cutoff.week)
        OR ("name" LIKE 'confirmed:%' AND "name" < 'confirmed:' || cutoff.week)
        OR ("name" LIKE 'assumed:%' AND "name" < 'assumed:' || cutoff.week)`;
   for (let i = 0; i < VIEWS_MAX_BATCHES; i++) {

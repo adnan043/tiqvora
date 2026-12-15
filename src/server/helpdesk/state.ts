@@ -10,7 +10,7 @@ export {UNSOLVED};
  * THE status lives in `conversations.status`; `tickets.solved_at` mirrors "solved" and is written
  * in the same statement. The tiles are rows of `helpdesk_counters` kept on write (never `count()`
  * per request): `unsolved`, `waiting_on_us` and `solved:YYYY-MM-DD` (the UTC Monday of the week
- * the ticket was solved), plus the week's resolutions by the week of `solved_at`:
+ * the ticket was solved), `created:YYYY-MM-DD` (tickets created that week: the chat's hand-offs), plus the week's resolutions by the week of `solved_at`:
  * `confirmed:YYYY-MM-DD` (the customer marked it solved) and `assumed:YYYY-MM-DD` (an agent solved
  * it; provisional until the 14-day reopen window passes, upgraded by `confirmResolution()`). Every
  * change is ONE SQL statement (writable CTEs): the conditional status write, the `solved_at`
@@ -25,6 +25,11 @@ export const COUNTER_UNSOLVED = 'unsolved';
 export const COUNTER_WAITING = 'waiting_on_us';
 /** The counter of tickets solved in the week starting on the UTC Monday `week` ('YYYY-MM-DD'). */
 export const solvedCounter = (week: string): string => `solved:${week}`;
+/**
+ * Tickets CREATED in that week: every ticket is a chat hand-off (POST /helpdesk/conversations), so
+ * this is the Overview's "Hand-offs this week", whatever the assistant said or whether it was on.
+ */
+export const createdCounter = (week: string): string => `created:${week}`;
 /** Tickets solved in that week that the CUSTOMER marked solved (`resolution = 'confirmed'`). */
 export const confirmedCounter = (week: string): string => `confirmed:${week}`;
 /** Tickets solved in that week by an agent (`resolution = 'assumed'`), not (yet) confirmed. */
@@ -157,14 +162,16 @@ export async function transition(db: Db, input: TransitionInput): Promise<Transi
 }
 
 /**
- * The counters for a NEW ticket (it starts `waiting`): `unsolved` +1, `waiting_on_us` +1. Not
+ * The counters for a NEW ticket (it starts `waiting`): `unsolved` +1, `waiting_on_us` +1 and this
+ * UTC week's `created:` +1 (the week of `now()`, as the ticket's `created_at` in the same batch). Not
  * awaited here, so it can go in the create's batch: `db.$transaction([db.conversation.create(…),
  * countCreatedTicket(db)])`. Creates the rows when missing.
  */
 export function countCreatedTicket(db: PrismaClient): Prisma.PrismaPromise<number> {
   return db.$executeRaw`
     INSERT INTO helpdesk_counters (name, value, updated_at)
-    SELECT v.name, 1, now() FROM (VALUES (${COUNTER_UNSOLVED}::text), (${COUNTER_WAITING}::text)) AS v(name)
+    SELECT v.name, 1, now() FROM (VALUES (${COUNTER_UNSOLVED}::text), (${COUNTER_WAITING}::text),
+      ('created:' || to_char(date_trunc('week', now() AT TIME ZONE 'UTC'), 'YYYY-MM-DD'))) AS v(name)
     ORDER BY v.name
     ON CONFLICT (name) DO UPDATE SET value = helpdesk_counters.value + 1, updated_at = now()`;
 }
@@ -178,7 +185,7 @@ export interface DeletedTicket {
 /**
  * Deletes ticket `number` and its whole conversation (messages, ticket and views cascade) and takes
  * it out of the counters, in ONE statement: `unsolved` −1 when it wasn't solved, `waiting_on_us` −1
- * when it was waiting/open, its solved week −1 when solved (and its `confirmed:`/`assumed:` week −1 by
+ * when it was waiting/open, its `created:` week −1, its solved week −1 when solved (and its `confirmed:`/`assumed:` week −1 by
  * its resolution). Null when there is no such ticket (404).
  * The row lock (FOR UPDATE: a delete) makes a concurrent `transition()` wait, then find nothing.
  * Same lock order as `transition()`: conversation, ticket, then the counters by name.
@@ -186,7 +193,7 @@ export interface DeletedTicket {
 export async function deleteTicket(db: Db, number: number): Promise<DeletedTicket | null> {
   const rows = await db.$queryRaw<{ticket_id: number; status: TicketStatus; solved_at: Date | null}[]>`
     WITH old AS (
-      SELECT c.id, c.status, c.resolution AS old_resolution, t.id AS ticket_id, t.solved_at
+      SELECT c.id, c.status, c.resolution AS old_resolution, t.id AS ticket_id, t.solved_at, t.created_at
       FROM tickets t JOIN conversations c ON c.id = t.conversation_id
       WHERE t.number = ${number}::int
       FOR UPDATE OF c, t
@@ -197,6 +204,7 @@ export async function deleteTicket(db: Db, number: number): Promise<DeletedTicke
       SELECT v.name, sum(v.delta)::int AS delta FROM old, LATERAL (VALUES
         (${COUNTER_UNSOLVED}::text, -(old.status <> 'solved')::int),
         (${COUNTER_WAITING}::text, -(old.status IN ('waiting', 'open'))::int),
+        ('created:' || to_char(date_trunc('week', old.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD'), -1),
         ('solved:' || to_char(date_trunc('week', old.solved_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD'),
           CASE WHEN old.status = 'solved' THEN -1 ELSE 0 END),
         (old.old_resolution || ':' || to_char(date_trunc('week', old.solved_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD'),

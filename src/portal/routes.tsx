@@ -1,3 +1,4 @@
+import {FALLBACK_NAME} from '../content/site';
 import {type QueryClient, useQuery} from '@tanstack/react-query';
 import {
   createRootRouteWithContext,
@@ -202,10 +203,6 @@ const NAV_GROUPS: {label: string; items: NavItem[]}[] = [
       {to: '/activity', label: 'Activity', icon: 'activity', ability: 'readAudit'},
     ],
   },
-  // Only in the Preview and `npm run dev` (never in a build): the UI kit, on screen.
-  ...(import.meta.env.DEV
-    ? [{label: 'Build', items: [{to: '/components', label: 'Components', icon: 'briefcase' as const}]}]
-    : []),
 ];
 
 /** The screen's title for the top bar and the tab: the deepest route's `staticData.title`. */
@@ -237,7 +234,7 @@ function useNavigationFocus(title: string, siteName: string | undefined) {
   const resolved = useRouterState({select: s => s.resolvedLocation?.pathname});
   const first = useRef(true);
   // "<title> · <site>", as App.astro writes it on the first load.
-  const [fallbackName] = useState(() => document.title.split(' · ').slice(1).join(' · ') || 'My site');
+  const [fallbackName] = useState(() => document.title.split(' · ').slice(1).join(' · ') || FALLBACK_NAME);
   useEffect(() => {
     document.title = `${title} · ${siteName ?? fallbackName}`;
   }, [title, siteName, fallbackName]);
@@ -346,7 +343,7 @@ function Shell() {
   }, [open]);
   if (signedOut) return null;
 
-  const name = siteName ?? 'My site';
+  const name = siteName ?? FALLBACK_NAME;
   const logo = site.data?.site?.logo;
   return (
     <div className="app-shell" data-nav-open={open ? '' : undefined} data-layout={layout}>

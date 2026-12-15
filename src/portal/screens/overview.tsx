@@ -218,7 +218,6 @@ export function Overview() {
   const reportValue = (value: (data: HelpdeskOverview) => string) => (o ? value(o) : overview.error ? '—' : null);
   const reportHint = (hint: (data: HelpdeskOverview) => string) => (o ? hint(o) : overview.error ? "Couldn't load" : undefined);
   const resolved = tiles.data ? tiles.data.confirmedThisWeek + tiles.data.assumedThisWeek : undefined;
-  const handOff = o && o.questions > 0 ? Math.round((o.handedOff / o.questions) * 100) : null;
   // Only for viewers who may see the assistant's settings: the server leaves `spend` out otherwise.
   const spend = o?.spend;
   const spendPct = spend && spend.capCents > 0 ? Math.round((spend.spentCents / spend.capCents) * 100) : null;
@@ -348,14 +347,16 @@ export function Overview() {
           </Stat>
         )}
         {seesReports && (
+          // Every chat sent to the team (tickets created), with the assistant on or off; the
+          // assistant's own hand-offs (`handed_off` questions) are only part of them.
           <Stat
-            label="Hand-off rate"
+            label="Hand-offs this week"
             icon="users"
-            value={reportValue(() => (handOff === null ? '—' : `${handOff}%`))}
+            value={reportValue(x => x.handOffs.toLocaleString('en'))}
             hint={reportHint(x =>
               x.questions === 0
-                ? 'No questions this week yet'
-                : `${x.handedOff.toLocaleString('en')} of ${x.questions.toLocaleString('en')} questions went to a person this week`
+                ? 'Chats sent to the team since Monday'
+                : `Chats sent to the team · the assistant passed on ${x.handedOff.toLocaleString('en')} of ${x.questions.toLocaleString('en')} ${plural(x.questions, 'question', 'questions')}`
             )}
           />
         )}

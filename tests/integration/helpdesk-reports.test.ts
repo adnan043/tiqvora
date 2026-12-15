@@ -3,7 +3,7 @@ import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
 import type {HelpdeskOverview, HelpdeskReport, QuestionsPage, TopReport, WeeksReport} from '../../src/lib/helpdesk-report-types';
 import {ensurePermissions} from '../../src/platform/permission-sync';
 import {app} from '../../src/server/app';
-import {weekKey} from '../../src/server/helpdesk/state';
+import {createdCounter, weekKey} from '../../src/server/helpdesk/state';
 import {mondayBefore, runWeeklyStats} from '../../src/server/helpdesk/weekly';
 import {CATALOGUE, PERMISSIONS} from '../../src/server/permissions';
 import {env} from './support/cloudflare-workers';
@@ -202,11 +202,14 @@ describe.skipIf(!DATABASE_URL)('help desk overview, weeks and rankings (integrat
     const [o, forLead] = await onOneClock(async () => {
       await db.$executeRawUnsafe('TRUNCATE "question_logs", "question_stats_daily", "ai_usage" RESTART IDENTITY');
       await db.$executeRaw`INSERT INTO "question_logs" ("question", "outcome") VALUES ('a', 'answered'), ('b', 'answered'), ('c', 'handed_off'), ('d', 'no_source')`;
+      // Hand-offs this week: the `created:<week>` counter (4 tickets, while only 1 question was `handed_off`).
+      await db.$executeRaw`INSERT INTO "helpdesk_counters" ("name", "value") VALUES (${createdCounter(weekKey())}, 4)
+        ON CONFLICT ("name") DO UPDATE SET "value" = 4`;
       await db.$executeRaw`INSERT INTO "ai_usage" ("month", "spent_micros", "requests", "updated_at") VALUES (date_trunc('month', now() AT TIME ZONE 'UTC')::date, 1234567, 12, now())`;
       return [await overview(reporter), await overview(lead)] as const;
     });
     expect(o.week.from).toBe(weekKey(new Date(`${o.week.to}T12:00:00Z`)));
-    expect(o).toMatchObject({questions: 4, answered: 2, handedOff: 1, noSource: 1});
+    expect(o).toMatchObject({questions: 4, answered: 2, handedOff: 1, noSource: 1, handOffs: 4});
     expect(o.answeredByDay.at(-1)).toBe(2);
     expect(o.answeredByDay.length).toBe(Math.round((Date.parse(o.week.to) - Date.parse(o.week.from)) / 86_400_000) + 1);
     // Money is for who can change the budget: the reporter gets no `spend` at all.

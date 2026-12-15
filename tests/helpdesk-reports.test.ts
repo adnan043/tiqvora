@@ -177,6 +177,7 @@ describe('overview', () => {
     openIssues: [],
     failedFiles: null,
     canSettings: true,
+    handOffs: 0,
     ...o,
   });
   const kinds = (o: Partial<OverviewInput>) => buildOverview(base(o)).health.map(h => h.kind);
@@ -195,6 +196,8 @@ describe('overview', () => {
     expect(o.week).toEqual({from: '2026-11-09', to: '2026-11-12'});
     expect(o.answeredByDay).toEqual([2, 0, 3, 0]); // last Sunday ignored
     expect(o).toMatchObject({questions: 7, answered: 5, handedOff: 2});
+    // Hand-offs are the tickets created (the counter), not the assistant's `handed_off` questions.
+    expect(buildOverview(base({handOffs: 4})).handOffs).toBe(4);
     expect(buildOverview(base({today: new Date('2026-11-09T00:00:00Z')})).answeredByDay).toEqual([0]);
     expect(buildOverview(base({today: new Date('2026-11-15T23:59:00Z')})).answeredByDay).toHaveLength(7);
   });

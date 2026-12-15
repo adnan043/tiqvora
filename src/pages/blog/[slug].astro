@@ -5,14 +5,16 @@
  * (trusted); never paste HTML from elsewhere into a post. An unknown slug is
  * not built, so it answers the site's 404.
  */
+import {FALLBACK_NAME} from '../../content/site';
 import {getImage} from 'astro:assets';
 import {render} from 'astro:content';
 
 import Cover from '../../components/Cover.astro';
-import PostRow from '../../components/PostRow.astro';
+import PostTile from '../../components/PostTile.astro';
 import Base from '../../layouts/Base.astro';
 import {formatDate, publishedPosts, readingMinutes} from '../../lib/posts';
 import {postJsonLd} from '../../lib/seo';
+import {Icon} from '../../portal/ui/icon';
 import {staticContext} from '../../server/page';
 
 export const prerender = true;
@@ -36,50 +38,68 @@ const {post, related} = Astro.props;
 const {site, viewer} = await staticContext(Astro.request);
 const {title, description, author, publishedAt, updatedAt, cover, coverAlt, tags} = post.data;
 const {Content} = await render(post);
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 // The social card: a 1200-wide JPEG of a src/assets cover (every app reads JPEG), else the path or URL as given.
 const image = !cover ? null : typeof cover === 'string' ? cover : (await getImage({src: cover, width: 1200, format: 'jpg'})).src;
 ---
 
 <Base site={site} viewer={viewer} isStatic title={title} description={description} image={image} imageAlt={coverAlt} type="article" publishedAt={publishedAt} updatedAt={updatedAt} jsonLd={postJsonLd({name, logo: site?.logo}, {path: `/blog/${post.id}/`, title, description, publishedAt, updatedAt, author, image})}>
   <main id="main" tabindex="-1" class="pub">
-    <article class="article">
-      <header>
+    <header class="page-top glow">
+      <div class="wrap pub-narrow page-top-inner">
+        <nav aria-label="Breadcrumb">
+          <ol class="crumbs">
+            <li><a href="/blog/" data-astro-prefetch>Blog</a></li>
+            <li aria-current="page">{title}</li>
+          </ol>
+        </nav>
         <h1>{title}</h1>
-        <p class="article-subtitle">{description}</p>
-        <div class="article-byline">
-          <div>
-            <strong>{author ?? name}</strong>
-            <span class="muted small">
-              {formatDate(publishedAt)}
-              {updatedAt && <> · updated {formatDate(updatedAt)}</>} · {readingMinutes(post.body)} min read
-            </span>
-          </div>
-        </div>
-      </header>
+        <p class="lede">{description}</p>
+        <p class="pub-byline">
+          {tags[0] && <span class="tag">{tags[0]}</span>}
+          <span>{author ?? <span data-brand-text="{name}">{name}</span>}</span>
+          <span aria-hidden="true">·</span>
+          <span>{formatDate(publishedAt)}{updatedAt && <> · updated {formatDate(updatedAt)}</>}</span>
+          <span aria-hidden="true">·</span>
+          <span>{readingMinutes(post.body)} min read</span>
+        </p>
+      </div>
+    </header>
 
-      {cover && <Cover class="article-cover" src={cover} alt={coverAlt} width={1200} height={630} sizes="(min-width: 760px) 720px, calc(100vw - 32px)" eager />}
-
+    <article class="wrap pub-narrow pub-article">
+      {cover && <Cover class="pub-cover" src={cover} alt={coverAlt} width={1200} height={630} sizes="(min-width: 800px) 720px, calc(100vw - 32px)" eager />}
       <div class="prose">
         <Content />
       </div>
-
-      {tags.length > 0 && <p class="terms">{tags.map(tag => <span class="chip chip-tag">#{tag}</span>)}</p>}
+      {tags.length > 0 && <p class="pub-tags">{tags.map(tag => <span class="chip">#{tag}</span>)}</p>}
+      <p class="pub-back">
+        <a class="arrow-link" href="/blog/" data-astro-prefetch><Icon name="arrow-left" size={16} />All posts</a>
+      </p>
     </article>
 
-    <aside class="article-cta" data-guest-only>
-      <h2>Enjoyed this? Create an account</h2>
-      <p class="muted">Every new post, and your own dashboard.</p>
-      <a class="button" href={`/account/register/?next=${encodeURIComponent(`/blog/${post.id}/`)}`} data-astro-prefetch>Create an account</a>
-    </aside>
-
     {related.length > 0 && (
-      <section class="pub-related">
-        <h2>Keep reading</h2>
-        <div class="pub-list">{related.map(item => <PostRow post={item} />)}</div>
+      <section class="wrap pub-related" aria-labelledby="pub-related-title">
+        <h2 id="pub-related-title" class="h-section">Keep reading</h2>
+        <div class="post-grid">
+          {related.map((item, i) => (
+            <PostTile post={item} index={i} />
+          ))}
+        </div>
       </section>
     )}
 
-    <p><a href="/blog/" data-astro-prefetch>← All posts</a></p>
+    <section class="wrap pub-cta" aria-labelledby="pub-cta-title">
+      <div class="deep cta">
+        <h2 id="pub-cta-title">Still looking for something?</h2>
+        <p>Browse every guide by topic, or ask the assistant.</p>
+        <div class="cta-actions">
+          <a class="button button-white button-lg" href="/help/">
+            Browse the help center
+            <Icon name="arrow-right" size={18} />
+          </a>
+          <button class="button button-line button-lg" type="button" data-hd-open="ask">Ask the assistant</button>
+        </div>
+      </div>
+    </section>
   </main>
 </Base>

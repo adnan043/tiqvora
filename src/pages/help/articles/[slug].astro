@@ -15,6 +15,7 @@
  * In the browser: one view counted per page view (`POST …/view`), and "Was this helpful?"
  * (`POST …/feedback`), both through `siteFetch` (it adds the CSRF token).
  */
+import {FALLBACK_NAME} from '../../../content/site';
 import '../../../styles/help.css';
 
 import NotFound from '../../../components/NotFound.astro';
@@ -48,7 +49,7 @@ if (article) {
   if (!missing) Astro.response.headers.set('Retry-After', '60');
 }
 
-const name = site?.name ?? 'My site';
+const name = site?.name ?? FALLBACK_NAME;
 const path = `/help/articles/${encodeURIComponent(slug)}/`;
 const categoryPath = article ? `/help/${encodeURIComponent(article.category.slug)}/` : '/help/';
 const jsonLd = article
@@ -64,6 +65,9 @@ const jsonLd = article
   : undefined;
 // The side nav comes with the article (one cached read); older cached values have none.
 const siblings = article?.siblings ?? [];
+// "4 min read": words in the body at ~200 a minute (the HTML is the route's sanitized render).
+const minutes = article ? Math.max(1, Math.round(article.html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length / 200)) : 0;
+const showToc = (article?.headings.length ?? 0) > 1;
 ---
 
 {
@@ -78,86 +82,111 @@ const siblings = article?.siblings ?? [];
       publishedAt={article.publishedAt ? new Date(article.publishedAt) : undefined}
       updatedAt={new Date(article.updatedAt)}
       jsonLd={jsonLd}>
-      <main id="main" tabindex="-1" class="help wrap">
-        <div class="help-article-layout">
-          {siblings.length > 0 && (
-            <nav class="help-sidenav" aria-label={`Articles in ${article.category.name}`}>
-              <p class="help-sidenav-title">
-                <a href={categoryPath}>{article.category.name}</a>
-              </p>
-              <ul>
-                {siblings.map(item => (
-                  <li>
-                    <a
-                      href={`/help/articles/${encodeURIComponent(item.slug)}/`}
-                      aria-current={item.slug === article.slug ? 'page' : undefined}>
-                      {item.title}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+      <main id="main" tabindex="-1" class="help help-article-page" data-help-article={String(article.id)}>
+        <header class="page-top glow">
+          <div class="wrap page-top-inner">
+            <nav aria-label="Breadcrumb">
+              <ol class="crumbs">
+                <li>
+                  <a href="/help/">Help center</a>
+                </li>
+                <li>
+                  <a href={categoryPath}>{article.category.name}</a>
+                </li>
+                <li aria-current="page">{article.title}</li>
+              </ol>
             </nav>
+            <h1>{article.title}</h1>
+            {article.excerpt && <p class="lede">{article.excerpt}</p>}
+            <div class="help-article-meta">
+              <a class="tag" href={categoryPath}>{article.category.name}</a>
+              <span>
+                <Icon name="clock" size={14} />
+                Updated {formatDate(article.updatedAt)} · {minutes} min read
+              </span>
+            </div>
+          </div>
+        </header>
+
+        <div class="wrap help-article-layout">
+          {(showToc || siblings.length > 1) && (
+            <aside class="help-aside" aria-label={showToc ? 'On this page' : `Articles in ${article.category.name}`}>
+              {showToc ? (
+                <>
+                  <p class="help-aside-title">On this page</p>
+                  <nav class="help-toc" aria-label="On this page" data-toc>
+                    {article.headings.map(heading => (
+                      <a href={`#${heading.id}`}>{heading.text}</a>
+                    ))}
+                  </nav>
+                </>
+              ) : (
+                <>
+                  <p class="help-aside-title">In this topic</p>
+                  <nav class="help-toc" aria-label={`Articles in ${article.category.name}`}>
+                    {siblings.map(item => (
+                      <a
+                        href={`/help/articles/${encodeURIComponent(item.slug)}/`}
+                        aria-current={item.slug === article.slug ? 'page' : undefined}>
+                        {item.title}
+                      </a>
+                    ))}
+                  </nav>
+                </>
+              )}
+              <div class="help-aside-foot">
+                <a class="arrow-link" href={categoryPath}>
+                  <Icon name="arrow-left" size={14} />
+                  All {article.category.name} articles
+                </a>
+              </div>
+            </aside>
           )}
 
-          <article class="help-article" data-help-article={String(article.id)}>
-            <header>
-              <nav class="help-breadcrumb" aria-label="Breadcrumb">
-                <ol>
-                  <li>
-                    <a href="/help/">Help center</a>
-                  </li>
-                  <li>
-                    <a href={categoryPath}>{article.category.name}</a>
-                  </li>
-                  <li aria-current="page">{article.title}</li>
-                </ol>
-              </nav>
-              <h1>{article.title}</h1>
-              {article.excerpt && <p class="help-article-excerpt">{article.excerpt}</p>}
-              <p class="help-article-meta">Updated {formatDate(article.updatedAt)}</p>
-            </header>
-
-            {article.headings.length > 1 && (
-              <nav class="help-toc" aria-labelledby="help-toc-title">
-                <h2 id="help-toc-title">On this page</h2>
-                <ol>
-                  {article.headings.map(heading => (
-                    <li>
-                      <a href={`#${heading.id}`}>{heading.text}</a>
-                    </li>
-                  ))}
-                </ol>
-              </nav>
-            )}
-
+          <article class="help-article">
             {/* Sanitized on the server (renderMarkdown + sanitizeHtml in the route): the one set:html here. */}
-            <div class="prose" set:html={article.html} />
+            <div class="prose" set:html={article.html} data-prose />
 
-            <section class="help-feedback" aria-labelledby="help-feedback-title" data-help-feedback>
-              <h2 id="help-feedback-title">Was this helpful?</h2>
-              <div class="help-feedback-actions" data-feedback-actions>
-                <button class="button button-secondary" type="button" data-feedback="yes">
-                  Yes
-                </button>
-                <button class="button button-secondary" type="button" data-feedback="no">
-                  No
-                </button>
+            <section class="card help-feedback" aria-labelledby="help-feedback-title" data-help-feedback>
+              <div class="help-feedback-ask" data-feedback-actions>
+                <h2 id="help-feedback-title">Did this article help?</h2>
+                <div class="help-feedback-buttons">
+                  <button class="button button-secondary button-sm" type="button" data-feedback="yes">
+                    <Icon name="thumbs-up" size={14} />
+                    Yes
+                  </button>
+                  <button class="button button-secondary button-sm" type="button" data-feedback="no">
+                    <Icon name="thumbs-down" size={14} />
+                    No
+                  </button>
+                </div>
               </div>
-              <p class="help-feedback-status" role="status" aria-live="polite" tabindex="-1" data-feedback-status />
+              <div class="help-feedback-done" role="status" aria-live="polite" tabindex="-1" data-feedback-status>
+                <span class="help-feedback-ok" aria-hidden="true" data-feedback-mark hidden>
+                  <Icon name="check" size={14} />
+                </span>
+                <p data-feedback-text></p>
+                <div class="help-feedback-more" data-feedback-more hidden>
+                  <button class="button button-sm" type="button" data-hd-open="ask">
+                    Ask the assistant
+                  </button>
+                  <button class="button button-secondary button-sm" type="button" data-hd-open="person">
+                    Talk to a person
+                  </button>
+                </div>
+              </div>
             </section>
 
             {article.related.length > 0 && (
               <section class="help-related" aria-labelledby="help-related-title">
                 <h2 id="help-related-title">Related articles</h2>
-                <ul class="help-list">
+                <ul class="help-related-list">
                   {article.related.map(item => (
                     <li>
-                      <a class="help-row" href={`/help/articles/${encodeURIComponent(item.slug)}/`}>
-                        <span class="help-row-text">
-                          <span class="help-row-title">{item.title}</span>
-                          {item.excerpt && <span class="help-row-snippet">{item.excerpt}</span>}
-                        </span>
-                        <Icon name="chevron-right" size={18} />
+                      <a class="row-link row-link-sm" href={`/help/articles/${encodeURIComponent(item.slug)}/`}>
+                        <span class:list={['tag', {'tag-b': item.category.slug !== article.category.slug}]}>{item.category.name}</span>
+                        <span class="row-link-title">{item.title}</span>
+                        <Icon name="arrow-right" size={16} className="row-link-arrow" />
                       </a>
                     </li>
                   ))}
@@ -165,20 +194,28 @@ const siblings = article?.siblings ?? [];
               </section>
             )}
 
-            <section class="help-more" aria-labelledby="help-more-title">
-              <h2 id="help-more-title">Still looking for an answer?</h2>
-              <form class="help-search" action="/help/search/" method="get" role="search" novalidate>
-                <label class="help-search-label" for="help-article-q">
-                  Search the help center
-                </label>
-                <div class="help-search-box">
-                  <Icon name="search" size={20} />
-                  <input id="help-article-q" type="search" name="q" maxlength="120" autocomplete="off" enterkeyhint="search" placeholder="e.g. track my order" />
-                  <button class="button" type="submit">
-                    Search
-                  </button>
+            <section class="help-box" aria-labelledby="help-still-title">
+              <div class="help-box-text">
+                <span class="tile">
+                  <Icon name="headset" size={20} />
+                </span>
+                <div>
+                  <h2 id="help-still-title">Still need help?</h2>
+                  <p>Ask the assistant, or send a note to the team. We reply in My support.</p>
                 </div>
-              </form>
+              </div>
+              <div class="help-box-actions">
+                <button class="button" type="button" data-hd-open="ask">
+                  Ask the assistant
+                </button>
+                <button class="button button-secondary" type="button" data-hd-open="person">
+                  Talk to a person
+                </button>
+                <a class="button button-secondary" href="/help/search/" data-hd-fallback>
+                  <Icon name="search" size={16} />
+                  Search the help center
+                </a>
+              </div>
             </section>
           </article>
         </div>
@@ -190,15 +227,17 @@ const siblings = article?.siblings ?? [];
     </Base>
   ) : (
     <Base site={site} viewer={viewer} isStatic title="Not available right now" noindex>
-      <main id="main" tabindex="-1" class="wrap narrow section center">
-        <p class="eyebrow">Help center</p>
-        <h1>This article is not available right now</h1>
-        <p class="lede">Something went wrong on our side. Try again in a minute.</p>
-        <p>
-          <a class="button" href="/help/">
-            Help center
-          </a>
-        </p>
+      <main id="main" tabindex="-1" class="page-plain glow">
+        <div class="wrap narrow center">
+          <span class="kick">Help center</span>
+          <h1>This article is not available right now</h1>
+          <p class="lede">Something went wrong on our side. Try again in a minute.</p>
+          <p class="actions">
+            <a class="button" href="/help/">
+              Help center
+            </a>
+          </p>
+        </div>
       </main>
     </Base>
   )
@@ -207,9 +246,10 @@ const siblings = article?.siblings ?? [];
 <script>
   import {siteFetch} from '../../../platform/browser';
 
+  /** The thanks: a bold first sentence, then a quieter second one. */
   const THANKS = {
-    yes: 'Thanks for letting us know.',
-    no: 'Thanks. We’ll use this to make the article better.',
+    yes: ['Thanks for letting us know.', 'It helps us keep this article useful.'],
+    no: ['Thanks for telling us.', 'Want help with it?'],
   } as const;
 
   const remembered = (id: string): 'yes' | 'no' | null => {
@@ -228,11 +268,130 @@ const siblings = article?.siblings ?? [];
     }
   };
 
+  /** "On this page": the heading being read is the marked link. */
+  function bindToc(root: HTMLElement) {
+    const toc = root.querySelector<HTMLElement>('[data-toc]');
+    if (!toc || !('IntersectionObserver' in window)) return;
+    const links = Array.from(toc.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
+    const targets = links
+      .map(link => document.getElementById(decodeURIComponent(link.hash.slice(1))))
+      .filter((el): el is HTMLElement => !!el);
+    if (!targets.length) return;
+    const mark = (id: string) => {
+      for (const link of links) {
+        if (decodeURIComponent(link.hash.slice(1)) === id) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    mark(targets[0].id);
+    const seen = new Map<string, boolean>();
+    const observer = new IntersectionObserver(
+      entries => {
+        for (const entry of entries) seen.set(entry.target.id, entry.isIntersecting);
+        const current = targets.find(t => seen.get(t.id));
+        if (current) mark(current.id);
+      },
+      {rootMargin: '-96px 0px -60% 0px'}
+    );
+    for (const target of targets) observer.observe(target);
+    document.addEventListener('astro:before-swap', () => observer.disconnect(), {once: true});
+  }
+
+  const SVG = 'http://www.w3.org/2000/svg';
+  /** A 14px stroked icon (lucide paths), for buttons built here. */
+  function svgIcon(paths: string[]): SVGSVGElement {
+    const svg = document.createElementNS(SVG, 'svg');
+    for (const [k, v] of Object.entries({
+      viewBox: '0 0 24 24',
+      width: '14',
+      height: '14',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      class: 'icon',
+    }))
+      svg.setAttribute(k, v);
+    for (const d of paths) {
+      const path = document.createElementNS(SVG, 'path');
+      path.setAttribute('d', d);
+      svg.append(path);
+    }
+    return svg;
+  }
+  const COPY_ICON = ['M11 9h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z', 'M5 15V5a2 2 0 0 1 2-2h10'];
+
+  /** Each code block gets a bar: its language (from ```lang) and, where the browser allows, Copy. */
+  function bindCode(prose: HTMLElement) {
+    for (const pre of prose.querySelectorAll<HTMLPreElement>('pre')) {
+      if (pre.parentElement?.classList.contains('codebox')) continue;
+      const box = document.createElement('div');
+      box.className = 'codebox';
+      const bar = document.createElement('div');
+      bar.className = 'codebox-bar';
+      const lang = /(?:^|\s)language-([\w+#.-]{1,24})(?:\s|$)/.exec(pre.querySelector('code')?.className ?? '')?.[1] ?? '';
+      const label = document.createElement('span');
+      label.className = 'codebox-lang';
+      label.textContent = lang;
+      bar.append(label);
+      if (navigator.clipboard) {
+        const copy = document.createElement('button');
+        copy.type = 'button';
+        copy.className = 'button button-ghost button-sm';
+        const word = document.createElement('span');
+        word.textContent = 'Copy';
+        copy.append(svgIcon(COPY_ICON), word);
+        copy.setAttribute('aria-label', 'Copy code');
+        let timer = 0;
+        copy.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(pre.innerText);
+            word.textContent = 'Copied';
+          } catch {
+            word.textContent = 'Couldn’t copy';
+          }
+          window.clearTimeout(timer);
+          timer = window.setTimeout(() => (word.textContent = 'Copy'), 2000);
+        });
+        bar.append(copy);
+      }
+      pre.replaceWith(box);
+      box.append(bar, pre);
+    }
+  }
+
+  /** Tables sit in a frame that scrolls sideways on a phone (the table itself stays a real table). */
+  function bindTables(prose: HTMLElement) {
+    for (const table of prose.querySelectorAll<HTMLTableElement>('table')) {
+      if (table.parentElement?.classList.contains('tablebox')) continue;
+      const box = document.createElement('div');
+      box.className = 'tablebox';
+      table.replaceWith(box);
+      box.append(table);
+    }
+  }
+
+  /** A quote that opens with "Warning", "Important" or "Caution" reads as an amber callout. */
+  function bindCallouts(prose: HTMLElement) {
+    for (const quote of prose.querySelectorAll<HTMLElement>('blockquote')) {
+      if (/^\s*(warning|important|caution)\b/i.test(quote.textContent ?? '')) quote.classList.add('callout-warn');
+    }
+  }
+
   document.addEventListener('astro:page-load', () => {
     const root = document.querySelector<HTMLElement>('[data-help-article]');
     if (!root || root.dataset.bound) return;
     root.dataset.bound = '1';
     const id = root.dataset.helpArticle ?? '';
+    bindToc(root);
+    const prose = root.querySelector<HTMLElement>('[data-prose]');
+    if (prose) {
+      bindCode(prose);
+      bindTables(prose);
+      bindCallouts(prose);
+    }
     if (!/^\d+$/.test(id)) return;
 
     // One view per page view; the server counts at most so many a minute. Nothing to show.
@@ -241,15 +400,27 @@ const siblings = article?.siblings ?? [];
     const box = root.querySelector<HTMLElement>('[data-help-feedback]');
     const actions = box?.querySelector<HTMLElement>('[data-feedback-actions]');
     const status = box?.querySelector<HTMLElement>('[data-feedback-status]');
-    if (!box || !actions || !status) return;
+    const text = box?.querySelector<HTMLElement>('[data-feedback-text]');
+    const okMark = box?.querySelector<HTMLElement>('[data-feedback-mark]');
+    const more = box?.querySelector<HTMLElement>('[data-feedback-more]');
+    if (!box || !actions || !status || !text || !okMark || !more) return;
     const buttons = Array.from(actions.querySelectorAll<HTMLButtonElement>('button[data-feedback]'));
 
     const thank = (value: 'yes' | 'no') => {
       // Hiding the buttons would drop keyboard focus on <body>: keep the reader's place.
       const hadFocus = actions.contains(document.activeElement);
       actions.hidden = true;
-      status.dataset.tone = 'ok';
-      status.textContent = THANKS[value];
+      box.dataset.done = value;
+      delete status.dataset.tone;
+      const [lead, rest] = THANKS[value];
+      const strong = document.createElement('strong');
+      strong.textContent = lead;
+      const quiet = document.createElement('span');
+      quiet.className = 'help-feedback-quiet';
+      quiet.textContent = rest;
+      text.replaceChildren(strong, document.createTextNode(' '), quiet);
+      okMark.hidden = value !== 'yes';
+      more.hidden = value !== 'no';
       if (hadFocus) status.focus();
     };
     const already = remembered(id);
@@ -261,7 +432,7 @@ const siblings = article?.siblings ?? [];
     for (const button of buttons) {
       button.addEventListener('click', async () => {
         const value = button.dataset.feedback === 'yes' ? 'yes' : 'no';
-        const label = button.textContent ?? '';
+        const label = Array.from(button.childNodes).map(node => node.cloneNode(true));
         // Pending: the clicked one spins, both are disabled, so a second click never sends twice.
         for (const other of buttons) other.disabled = true;
         button.setAttribute('aria-busy', 'true');
@@ -269,7 +440,7 @@ const siblings = article?.siblings ?? [];
         spinner.className = 'spinner';
         spinner.setAttribute('aria-hidden', 'true');
         button.replaceChildren(spinner, document.createTextNode('Sending…'));
-        status.textContent = '';
+        text.textContent = '';
         delete status.dataset.tone;
         let message = 'We couldn’t send that. Try again.';
         try {
@@ -289,11 +460,11 @@ const siblings = article?.siblings ?? [];
           // Offline or the request failed: the message above.
         } finally {
           button.removeAttribute('aria-busy');
-          button.textContent = label;
+          button.replaceChildren(...label);
           for (const other of buttons) other.disabled = false;
         }
         status.dataset.tone = 'error';
-        status.textContent = message;
+        text.textContent = message;
       });
     }
   });

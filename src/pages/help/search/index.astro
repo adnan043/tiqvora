@@ -23,9 +23,11 @@ const {site, viewer} = await staticContext(Astro.request);
 ---
 
 <Base site={site} viewer={viewer} isStatic noindex title="Search the help center" description="Search every help-center article.">
-  <main id="main" tabindex="-1" class="help help-search-page wrap narrow" data-help-search-page>
-    <nav class="help-breadcrumb" aria-label="Breadcrumb">
-      <ol>
+  <main id="main" tabindex="-1" class="help help-search-page" data-help-search-page>
+    <header class="page-top glow">
+    <div class="wrap narrow-lg page-top-inner">
+    <nav aria-label="Breadcrumb">
+      <ol class="crumbs">
         <li><a href="/help/">Help center</a></li>
         <li aria-current="page">Search</li>
       </ol>
@@ -43,7 +45,7 @@ const {site, viewer} = await staticContext(Astro.request);
           maxlength={KB_LIMITS.searchQuery}
           autocomplete="off"
           enterkeyhint="search"
-          placeholder="e.g. my order hasn’t arrived"
+          placeholder="For example: change my password"
           aria-describedby="help-search-error"
           data-search-input
         />
@@ -51,6 +53,10 @@ const {site, viewer} = await staticContext(Astro.request);
       </div>
       <p class="help-search-error" id="help-search-error" data-search-error hidden></p>
     </form>
+    </div>
+    </header>
+
+    <div class="wrap narrow-lg help-section help-section-first">
 
     <p class="help-results-summary" role="status" aria-live="polite" data-search-summary></p>
 
@@ -59,18 +65,24 @@ const {site, viewer} = await staticContext(Astro.request);
     </div>
     <noscript><p class="notice">Turn on JavaScript to search the help center, or <a href="/help/">browse the topics</a>.</p></noscript>
 
-    <ul class="help-list" data-search-results hidden></ul>
+    <ul class="help-rows help-rows-one" data-search-results hidden></ul>
 
-    <div class="help-empty" data-search-prompt hidden>
+    <div class="empty-box" data-search-prompt hidden>
+      <span class="tile"><Icon name="search" size={20} /></span>
       <strong>Search every article</strong>
-      <p>Type a few words about your question, like “refund” or “change my address”.</p>
-      <a class="button button-secondary" href="/help/">Browse topics</a>
+      <p>Type a few words about your question, like “password” or “sign in”.</p>
+      <a class="button button-secondary button-sm" href="/help/">Browse topics</a>
     </div>
 
-    <div class="help-empty" data-search-none hidden>
+    <div class="empty-box" data-search-none hidden>
+      <span class="tile tile-n"><Icon name="search" size={20} /></span>
       <strong>No articles match your search</strong>
-      <p>Try other words, or fewer of them. You can also browse the topics.</p>
-      <a class="button button-secondary" href="/help/">Browse topics</a>
+      <p>Try other words, or fewer of them. You can also browse the topics, or ask us.</p>
+      <div class="help-more-actions">
+        <a class="button button-secondary button-sm" href="/help/">Browse topics</a>
+        <button class="button button-sm" type="button" data-hd-open="ask">Ask the assistant</button>
+        <button class="button button-secondary button-sm" type="button" data-hd-open="person">Talk to a person</button>
+      </div>
     </div>
 
     <div class="help-error" role="alert" data-search-failed hidden>
@@ -80,16 +92,18 @@ const {site, viewer} = await staticContext(Astro.request);
 
     <template data-search-hit>
       <li>
-        <a class="help-row" data-href>
-          <span class="help-row-text">
-            <span class="help-row-title" data-title></span>
-            <span class="help-row-meta" data-category></span>
-            <span class="help-row-snippet" data-snippet></span>
+        <a class="row-link help-hit" data-href>
+          <span class="tile"><Icon name="file" size={20} /></span>
+          <span class="row-link-text">
+            <span class="tag help-hit-tag" data-category></span>
+            <span class="row-link-title" data-title></span>
+            <span class="row-link-meta" data-snippet></span>
           </span>
-          <Icon name="chevron-right" size={18} />
+          <span class="row-link-go"><Icon name="arrow-right" size={16} /></span>
         </a>
       </li>
     </template>
+    </div>
   </main>
 </Base>
 

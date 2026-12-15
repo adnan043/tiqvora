@@ -39,30 +39,34 @@ const articles = (n: number) => `${n} ${n === 1 ? 'article' : 'articles'}`;
 const title = home?.title || 'How can we help?';
 const categories = (home?.categories ?? []).filter(category => category.articleCount > 0);
 const popular = home?.popular ?? [];
+/** Topic tiles take turns: brand, amber, blue, neutral. */
+const TILES = ['', 'tile-a', 'tile-b', 'tile-n'];
 ---
 
 <Base site={site} viewer={viewer} isStatic title="Help center" description={home?.intro || undefined} noindex={!home}>
   <main id="main" tabindex="-1" class="help">
-    <section class="wrap help-hero" aria-labelledby="help-title">
-      <p class="eyebrow">Help center</p>
-      <h1 id="help-title">{title}</h1>
-      {home?.intro && <p class="lede">{home.intro}</p>}
-      <form class="help-search" action="/help/search/" method="get" role="search" novalidate>
-        <label class="help-search-label" for="help-home-q">Search the help center</label>
-        <div class="help-search-box">
-          <Icon name="search" size={20} />
-          <input
-            id="help-home-q"
-            type="search"
-            name="q"
-            maxlength="120"
-            autocomplete="off"
-            enterkeyhint="search"
-            placeholder="e.g. change my delivery address"
-          />
-          <button class="button" type="submit">Search</button>
-        </div>
-      </form>
+    <section class="page-top glow help-hero" aria-labelledby="help-title">
+      <div class="wrap help-hero-inner">
+        <span class="kick rise"><Icon name="book-open" size={14} />Help center</span>
+        <h1 id="help-title" class="display rise rise-1">{title}</h1>
+        {home?.intro && <p class="lede rise rise-2">{home.intro}</p>}
+        <form class="help-search help-search-hero rise rise-3" action="/help/search/" method="get" role="search" novalidate>
+          <label class="visually-hidden" for="help-home-q">Search the help center</label>
+          <div class="help-search-box">
+            <Icon name="search" size={20} />
+            <input
+              id="help-home-q"
+              type="search"
+              name="q"
+              maxlength="120"
+              autocomplete="off"
+              enterkeyhint="search"
+              placeholder="For example: change my password"
+            />
+            <button class="button button-lg" type="submit">Search</button>
+          </div>
+        </form>
+      </div>
     </section>
 
     {
@@ -77,7 +81,8 @@ const popular = home?.popular ?? [];
         </div>
       ) : categories.length === 0 && popular.length === 0 ? (
         <div class="wrap help-section">
-          <div class="help-empty">
+          <div class="empty-box">
+            <span class="tile"><Icon name="book-open" size={20} /></span>
             <strong>No articles yet</strong>
             <p>Our team is writing the first guides. Check back soon.</p>
           </div>
@@ -87,18 +92,24 @@ const popular = home?.popular ?? [];
           {categories.length > 0 && (
             <section class="wrap help-section" aria-labelledby="help-topics">
               <div class="help-section-head">
-                <h2 id="help-topics">Browse by topic</h2>
+                <span class="kick"><Icon name="layers" size={14} />Topics</span>
+                <h2 id="help-topics" class="h-section">Browse by topic</h2>
               </div>
               <ul class="help-categories">
-                {categories.map(category => (
+                {categories.map((category, i) => (
                   <li>
                     <a class="help-category" href={`/help/${encodeURIComponent(category.slug)}/`}>
-                      <span class="help-tile">
+                      <span class:list={['tile', TILES[i % TILES.length]]}>
                         <Icon name={iconOf(category.icon)} size={20} />
                       </span>
-                      <h3>{category.name}</h3>
-                      <p>{category.description}</p>
-                      <span class="help-category-count">{articles(category.articleCount)}</span>
+                      <span class="help-category-text">
+                        <h3>{category.name}</h3>
+                        {category.description && <p>{category.description}</p>}
+                      </span>
+                      <span class="help-category-foot">
+                        <span>{articles(category.articleCount)}</span>
+                        <Icon name="arrow-right" size={16} className="help-category-arrow" />
+                      </span>
                     </a>
                   </li>
                 ))}
@@ -107,27 +118,61 @@ const popular = home?.popular ?? [];
           )}
 
           {popular.length > 0 && (
-            <section class="wrap help-section" aria-labelledby="help-popular">
-              <div class="help-section-head">
-                <h2 id="help-popular">Popular articles</h2>
+            <section class="help-band" aria-labelledby="help-popular">
+              <div class="wrap">
+                <div class="help-section-head">
+                  <span class="kick help-kick-card"><Icon name="trending-up" size={14} />Popular articles</span>
+                  <h2 id="help-popular" class="h-section">What people read most</h2>
+                </div>
+                <ul class="help-rows">
+                  {popular.map(article => (
+                    <li>
+                      <a class="row-link" href={`/help/articles/${encodeURIComponent(article.slug)}/`}>
+                        <span class="tile">
+                          <Icon name="file" size={20} />
+                        </span>
+                        <span class="row-link-text">
+                          <span class="row-link-title">{article.title}</span>
+                          <span class="row-link-meta">{article.category.name}</span>
+                        </span>
+                        <span class="row-link-go">
+                          <Icon name="arrow-right" size={16} />
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul class="help-list">
-                {popular.map(article => (
-                  <li>
-                    <a class="help-row" href={`/help/articles/${encodeURIComponent(article.slug)}/`}>
-                      <span class="help-row-text">
-                        <span class="help-row-title">{article.title}</span>
-                        <span class="help-row-meta">{article.category.name}</span>
-                      </span>
-                      <Icon name="chevron-right" size={18} />
-                    </a>
-                  </li>
-                ))}
-              </ul>
             </section>
           )}
         </>
       )
     }
+
+    <div class="wrap help-section help-section-last">
+      <section class="help-box" aria-labelledby="help-still-title">
+        <div class="help-box-text">
+          <span class="tile">
+            <Icon name="headset" size={20} />
+          </span>
+          <div>
+            <h2 id="help-still-title">Can’t find it?</h2>
+            <p>Ask the assistant, or send a note to the team. We reply in My support.</p>
+          </div>
+        </div>
+        <div class="help-box-actions">
+          <button class="button" type="button" data-hd-open="ask">
+            Ask the assistant
+          </button>
+          <button class="button button-secondary" type="button" data-hd-open="person">
+            Talk to a person
+          </button>
+          <a class="button button-secondary" href="/help/search/" data-hd-fallback>
+            <Icon name="search" size={16} />
+            Search every article
+          </a>
+        </div>
+      </section>
+    </div>
   </main>
 </Base>

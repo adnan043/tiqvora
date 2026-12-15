@@ -360,6 +360,8 @@ export function TicketView({
           : old
       );
       if (vars.kind === 'reply') setSuggestion(null);
+      // A Suggest reply error was about the text just sent: it no longer applies.
+      setSuggestError(undefined);
       if (vars.kind === 'reply' && vars.setStatus === 'solved') toast.success(`Reply sent. Ticket #${number} marked solved.`);
       else announce(vars.kind === 'note' ? 'Note added.' : 'Reply sent.');
       setAfterSend('pending');
@@ -601,7 +603,7 @@ export function TicketView({
         <div className="screen-inbox-thread-head">
           <IconButton className="screen-inbox-back" icon="arrow-left" label="Back to tickets" onClick={onBack} />
           <div className="screen-inbox-title">
-            <h2 id="inbox-thread-title" tabIndex={-1} ref={titleRef}>
+            <h2 id="inbox-thread-title" tabIndex={-1} ref={titleRef} title={t.subject}>
               <span className="ticket-number">#{t.number}</span> {t.subject}
             </h2>
             <p className="screen-inbox-subtitle">
@@ -698,7 +700,12 @@ export function TicketView({
             }
             handle={composerRef}
             initialText={drafts.get(t.number)}
-            onTextChange={text => (text ? drafts.set(t.number, text) : drafts.delete(t.number))}
+            onTextChange={text => {
+              if (text) drafts.set(t.number, text);
+              else drafts.delete(t.number);
+              // The agent is writing on their own: the last Suggest reply error is out of date.
+              setSuggestError(undefined);
+            }}
             onSend={(text, kind) => sendMessage(text, kind, t.status)}
           />
           <SuggestionNote

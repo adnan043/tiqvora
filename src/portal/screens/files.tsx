@@ -19,6 +19,7 @@ import {
   type KbFilesPage,
   type KbFilesUsage,
   type KbFileUploadStart,
+  storageAllowsUpload,
 } from '../../lib/kb-file-types';
 import {putFile} from '../../platform/files-browser';
 import {api, ApiError, read} from '../api';
@@ -434,7 +435,7 @@ function FilesScreen() {
   const download = (row: KbFileRow) => window.open(`/site-api/kb/files/${row.id}/view?download=1`, '_blank', 'noopener');
 
   const storage = usage.data?.storage;
-  const storageBlocked = storage === 'needs_pack' || storage === 'off';
+  const storageBlocked = !storageAllowsUpload(storage);
   const openUpload = () => {
     setRowError(null);
     setDeleteNote(null);
@@ -658,7 +659,19 @@ function SpaceCard({usage, loading, failed}: {usage: KbFilesUsage | undefined; l
       . Word, text and Markdown files work without it.
     </Notice>
   );
-  if (failed || !usage || usage.storage === 'unavailable' || usage.storage === 'unreachable') {
+  if (usage?.storage === 'unavailable') {
+    // The upload route refuses every upload here (503 storage_unavailable): say so, never "try".
+    return (
+      <>
+        <Notice tone="warning" title="File storage isn't available">
+          Uploads need Storage on this site. Add a storage pack and turn Storage on in your dashboard's Storage tab. On a
+          developer's own computer, uploads also need the site's Site Key.
+        </Notice>
+        {pdfNote}
+      </>
+    );
+  }
+  if (failed || !usage || usage.storage === 'unreachable') {
     return (
       <>
         <Notice tone="info">Couldn't check the space left. You can still try an upload.</Notice>
